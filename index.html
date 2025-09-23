@@ -479,10 +479,10 @@ const fileToGenerativePart = (dataUrl: string) => {
 
 const enhanceImage = async (base64ImageData: string): Promise<string> => {
   // Read the API key from the global window object, injected by Netlify.
-  if (!(window as any).GEMINI_API_KEY) {
+  if (!window.GEMINI_API_KEY) {
     throw new Error("API key is not configured. Please contact the administrator.");
   }
-  const ai = new GoogleGenAI({ apiKey: (window as any).GEMINI_API_KEY });
+  const ai = new GoogleGenAI({ apiKey: window.GEMINI_API_KEY });
   
   const textPart = {
     text: 'Sharpen and enhance this image. Improve clarity, lighting, and focus on details. Make it look like a high-quality photo suitable for a construction quality inspection report.',
@@ -1892,57 +1892,7 @@ const DrawingCanvas = forwardRef(({ src, initialAnnotations, onSave, onCancel, o
     if (mode === 'text') return 'text';
     return 'default';
   };
-  
-  type Mode = 'navigate' | 'draw' | 'text' | 'crop';
-  type Transform = { scale: number; offsetX: number; offsetY: number };
-  type HistoryState = { drawingDataUrl: string; texts: TextObject[]; };
-  type CropRect = { x: number, y: number, width: number, height: number };
-  type CropHandle = 'topLeft' | 'top' | 'topRight' | 'left' | 'right' | 'bottomLeft' | 'bottom' | 'bottomRight' | 'inside';
 
-  const COLORS = ['#FF3B30', '#FF9500', '#FFCC00', '#34C759', '#007AFF', '#5856D6', '#FFFFFF', '#000000'];
-  const MIN_CROP_SIZE = 20; // Minimum crop dimension in image pixels
-
-// --- Helper Components for Text Tools ---
-
-const ColorPicker: React.FC<{
-  selectedColor: string;
-  onColorChange: (color: string) => void;
-  isFabMode?: boolean;
-}> = ({ selectedColor, onColorChange, isFabMode = false }) => (
-  <div className={`flex items-center gap-2 ${isFabMode ? 'flex-wrap justify-center' : ''}`}>
-    {COLORS.map(c => (
-      <button
-        key={c}
-        onClick={() => onColorChange(c)}
-        onPointerDown={e => e.preventDefault()}
-        className={`w-10 h-10 rounded-full border-2 ring-1 ring-offset-2 ring-offset-brand-secondary transition-transform duration-200 ${
-          selectedColor === c ? 'ring-white scale-110' : 'ring-transparent'
-        }`}
-        style={{ backgroundColor: c }}
-        aria-label={`Select color ${c}`}
-        title={`Select color ${c}`}
-      />
-    ))}
-  </div>
-);
-
-const FontSizeSlider: React.FC<{
-  size: number;
-  onSizeChange: (size: number) => void;
-}> = ({ size, onSizeChange }) => (
-  <div className="flex items-center gap-2">
-    <span className="text-brand-light text-xs font-sans">Size</span>
-    <input 
-        type="range" 
-        min="16" max="128" step="4" 
-        value={size}
-        onChange={(e) => onSizeChange(Number(e.target.value))}
-        onPointerDown={e => e.preventDefault()}
-        className="w-20 md:w-32 h-2 bg-brand-primary rounded-lg appearance-none cursor-pointer"
-        title={`Font size: ${size}px`}
-    />
-  </div>
-);
   const showFab = (isKeyboardOpen || !!editingText) && mode === 'text';
 
   return (
