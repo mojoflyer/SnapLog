@@ -1,17 +1,10 @@
-const CACHE_NAME = 'snaplog-cache-v15'; // Incremented version
+const CACHE_NAME = 'snaplog-cache-v16'; // Incremented version
 
-// All paths are now relative to be more portable.
+// Only cache local, same-origin files. External scripts will be fetched from the network.
 const APP_SHELL_URLS = [
   './',
   './index.html',
   './manifest.json',
-  'https://cdn.tailwindcss.com',
-  'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js',
-  'https://unpkg.com/dexie@latest/dist/dexie.js',
-  'https://unpkg.com/@babel/standalone/babel.min.js',
-  'https://aistudiocdn.com/react@^19.1.1',
-  'https://aistudiocdn.com/react-dom@^19.1.1',
-  'https://aistudiocdn.com/@google/genai@^1.19.0',
 ];
 
 self.addEventListener('install', event => {
@@ -25,7 +18,7 @@ self.addEventListener('install', event => {
           await cache.addAll(requests);
         } catch (error) {
           console.error('Failed to cache one or more resources during install:', error);
-          throw error; // Propagate error to fail the installation
+          // Don't throw error here for external resources, allow the app to install.
         }
       })
       .then(() => self.skipWaiting()) // Activate the new service worker immediately
@@ -68,7 +61,10 @@ self.addEventListener('fetch', event => {
         const fetchPromise = fetch(event.request).then(networkResponse => {
           // If we get a valid response, update the cache
           if (networkResponse && networkResponse.status === 200 && event.request.method === 'GET') {
-            cache.put(event.request, networkResponse.clone());
+            // Only cache same-origin GET requests to avoid CORS issues.
+            if(event.request.url.startsWith(self.location.origin)) {
+              cache.put(event.request, networkResponse.clone());
+            }
           }
           return networkResponse;
         });
