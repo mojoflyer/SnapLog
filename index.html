@@ -7,16 +7,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>SnapLog</title>
     
-    <!-- PWA Self-Correction Script -->
     <script>
       (function() {
         try {
           const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
           const correctUrl = localStorage.getItem('correctAppUrl');
-          // Only redirect if we are in PWA mode, a correct URL is stored,
-          // and the current URL is different from the stored one.
           if (isStandalone && correctUrl && window.location.href !== correctUrl) {
-            // Use replace() to avoid adding the wrong URL to the browser history.
             window.location.replace(correctUrl);
           }
         } catch (e) {
@@ -25,11 +21,9 @@
       })();
     </script>
     
-    <!-- PWA Manifest and Theme -->
     <link rel="manifest" href="manifest.json" />
     <meta name="theme-color" content="#111827" />
 
-    <!-- iOS and Android "Add to Home Screen" support -->
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -42,12 +36,12 @@
         theme: {
           extend: {
             colors: {
-              'brand-primary': '#111827', // gray-900
-              'brand-secondary': '#1F2937', // gray-800
-              'brand-accent': '#374151', // gray-700
-              'brand-light': '#9CA3AF', // gray-400
-              'brand-text': '#F3F4F6', // gray-100
-              'brand-action': '#3B82F6', // blue-500
+              'brand-primary': '#111827',
+              'brand-secondary': '#1F2937',
+              'brand-accent': '#374151',
+              'brand-light': '#9CA3AF',
+              'brand-text': '#F3F4F6',
+              'brand-action': '#3B82F6',
             },
           },
         },
@@ -57,12 +51,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
     <script src="https://unpkg.com/dexie@latest/dist/dexie.js"></script>
     <style>
-      /*
-        Prevent mobile browsers from zooming in on form inputs.
-        A font-size of 16px or larger is the standard threshold.
-        Using !important to ensure this rule takes precedence.
-        The annotation text editor is excluded as its font size is dynamic.
-      */
       input[type="text"],
       input[type="file"],
       textarea:not(#annotation-text-editor) {
@@ -86,10 +74,8 @@
   <body class="bg-brand-primary text-brand-text">
     <div id="root"></div>
     <script>
-      // Standard Service Worker Registration
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          // Using a relative path is the most robust and portable way.
           navigator.serviceWorker.register('./sw.js')
             .then(registration => {
               console.log('ServiceWorker registration successful with scope: ', registration.scope);
@@ -100,11 +86,15 @@
         });
       }
     </script>
-    <script type="text/babel" data-type="module">
+    <script type="text/babel">
 // Import React and ReactDOM which are defined in the importmap
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { GoogleGenAI, Modality } from "@google/genai";
+
+// === CONSOLIDATED REACT HOOKS ===
+// One single declaration for all hooks used in the application.
+const { useState, useEffect, useCallback, useMemo, useRef, useImperativeHandle, forwardRef, useLayoutEffect, StrictMode } = React;
 
 // === FROM components/icons/Icons.tsx ===
 const SnapLogIcon = ({ className }) => (
@@ -114,207 +104,39 @@ const SnapLogIcon = ({ className }) => (
         <path d="M30 50 L45 65 L70 40" stroke="#3B82F6" strokeWidth="10" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
     </svg>
 );
+const CameraIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2-2V9z" /> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /> </svg> );
+const PlusIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /> </svg> );
+const PencilIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.5L15.232 5.232z" /> </svg> );
+const TrashIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /> </svg> );
+const SearchIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /> </svg> );
+const SortAscendingIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" /> </svg> );
+const SortDescendingIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4 4m0 0l4-4m-4 4v-12" /> </svg> );
+const UploadIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /> </svg> );
+const SparklesIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /> </svg> );
+const PaletteIcon = ({ className, ...props }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" {...props}> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /> </svg> );
+const UndoIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" /> </svg> );
+const XIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /> </svg> );
+const DownloadIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /> </svg> );
+const ImageIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /> </svg> );
+const ArrowLeftIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /> </svg> );
+const HomeIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 22V12h6v10" /> </svg> );
+const ZoomInIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3h-6" /> </svg> );
+const ZoomOutIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7" /> </svg> );
+const ResetViewIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5m-5 5L4 20m0 0h4m-4 0v-4m11 5l5-5m0 0v4m0-4h-4" /> </svg> );
+const TypeIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7V4h16v3M9 20h6M12 4v16" /> </svg> );
+const CheckCircleIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /> </svg> );
+const CropIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5v10a1 1 0 001 1h10" /> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 19V9a1 1 0 00-1-1H5" /> </svg> );
+const ExclamationCircleIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /> </svg> );
+const RotateDeviceIcon = ({ className }) => ( <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg"> <path d="M8.5 4H15.5C16.3284 4 17 4.67157 17 5.5V18.5C17 19.3284 16.3284 20 15.5 20H8.5C7.67157 20 7 19.3284 7 18.5V5.5C7 4.67157 7.67157 4 8.5 4Z" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/> <path d="M4 12C4 8.68629 6.68629 6 10 6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/> <path d="M10 9L10 6L7 6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/> </svg> );
+const FolderIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /> </svg> );
+const DocumentDownloadIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /> </svg> );
+const DocumentAddIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /> </svg> );
+const ShareIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"> <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /> <polyline points="16 6 12 2 8 6" /> <line x1="12" y1="2" x2="12" y2="15" /> </svg> );
+const MoreVerticalIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"> <circle cx="12" cy="12" r="1" /> <circle cx="12" cy="5" r="1" /> <circle cx="12" cy="19" r="1" /> </svg> );
+const InstallDesktopIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 11V3m0 8l-3-3m3 3l3-3" /> </svg> );
+const AddToHomeScreenIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 13h6m-3-3v6m-9 4V7a2 2 0 012-2h10a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z" /> </svg> );
+const HandIcon = ({ className }) => ( <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"> <polyline points="5 9 2 12 5 15"></polyline> <polyline points="9 5 12 2 15 5"></polyline> <polyline points="15 19 12 22 9 19"></polyline> <polyline points="19 9 22 12 19 15"></polyline> <line x1="2" y1="12" x2="22" y2="12"></line> <line x1="12" y1="2" x2="12" y2="22"></line> </svg> );
 
-const CameraIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2-2V9z" />
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-  </svg>
-);
-
-const PlusIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-  </svg>
-);
-
-const PencilIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.5L15.232 5.232z" />
-  </svg>
-);
-
-const TrashIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-  </svg>
-);
-
-const SearchIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-  </svg>
-);
-
-const SortAscendingIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
-    </svg>
-);
-
-const SortDescendingIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4 4m0 0l4-4m-4 4v-12" />
-    </svg>
-);
-
-const UploadIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-  </svg>
-);
-
-const SparklesIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-  </svg>
-);
-
-const PaletteIcon = ({ className, ...props }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" {...props}>
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
-    </svg>
-);
-
-const UndoIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
-    </svg>
-);
-
-const XIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-  </svg>
-);
-
-const DownloadIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-  </svg>
-);
-
-const ImageIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-  </svg>
-);
-
-const HomeIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 22V12h6v10" />
-  </svg>
-);
-
-const ZoomInIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3h-6" />
-  </svg>
-);
-
-const ZoomOutIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7" />
-    </svg>
-);
-
-const ResetViewIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5m-5 5L4 20m0 0h4m-4 0v-4m11 5l5-5m0 0v4m0-4h-4" />
-    </svg>
-);
-
-const TypeIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7V4h16v3M9 20h6M12 4v16" />
-    </svg>
-);
-
-const CheckCircleIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-  </svg>
-);
-
-const CropIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5v10a1 1 0 001 1h10" />
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 19V9a1 1 0 00-1-1H5" />
-    </svg>
-);
-
-const ExclamationCircleIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-    </svg>
-);
-
-const RotateDeviceIcon = ({ className }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
-    <path d="M8.5 4H15.5C16.3284 4 17 4.67157 17 5.5V18.5C17 19.3284 16.3284 20 15.5 20H8.5C7.67157 20 7 19.3284 7 18.5V5.5C7 4.67157 7.67157 4 8.5 4Z" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-    <path d="M4 12C4 8.68629 6.68629 6 10 6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-    <path d="M10 9L10 6L7 6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-  </svg>
-);
-
-const FolderIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-    </svg>
-);
-
-const DocumentDownloadIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-  </svg>
-);
-
-const DocumentAddIcon = ({ className }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-  </svg>
-);
-
-const ShareIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
-        <polyline points="16 6 12 2 8 6" />
-        <line x1="12" y1="2" x2="12" y2="15" />
-    </svg>
-);
-
-const MoreVerticalIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="1" />
-        <circle cx="12" cy="5" r="1" />
-        <circle cx="12" cy="19" r="1" />
-    </svg>
-);
-
-const InstallDesktopIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 11V3m0 8l-3-3m3 3l3-3" />
-    </svg>
-);
-
-const AddToHomeScreenIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 13h6m-3-3v6m-9 4V7a2 2 0 012-2h10a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-    </svg>
-);
-
-const HandIcon = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="5 9 2 12 5 15"></polyline>
-        <polyline points="9 5 12 2 15 5"></polyline>
-        <polyline points="15 19 12 22 9 19"></polyline>
-        <polyline points="19 9 22 12 19 15"></polyline>
-        <line x1="2" y1="12" x2="22" y2="12"></line>
-        <line x1="12" y1="2" x2="12" y2="22"></line>
-    </svg>
-);
 
 // === FROM services/dbService.ts ===
 let db = null;
@@ -603,7 +425,7 @@ const importProjectFromExcel = async (file) => {
 
     if (logsMap.has(logId)) {
         const existingLog = logsMap.get(logId);
-        existingLog.images.push(newImage);
+        if (imageDataUrl) existingLog.images.push(newImage);
     } else {
         const description = descriptionVal?.toString() || '';
         const dateCandidate = timestampVal ? new Date(String(timestampVal)) : null;
@@ -622,9 +444,6 @@ const importProjectFromExcel = async (file) => {
 };
 
 // === FROM hooks/useProjects.ts ===
-const { useState, useEffect, useCallback, useMemo } = React;
-const OLD_PROJECTS_STORAGE_KEY = 'construction-projects';
-
 const useProjects = () => {
   const [projects, setProjects] = useState([]);
   const [activeProjectId, setActiveProjectId] = useState(null);
@@ -636,12 +455,12 @@ const useProjects = () => {
         const db = getDb();
         const projectCount = await db.projects.count();
         if (projectCount === 0) {
-          const storedProjectsRaw = localStorage.getItem(OLD_PROJECTS_STORAGE_KEY);
+          const storedProjectsRaw = localStorage.getItem('construction-projects');
           if (storedProjectsRaw) {
             const projectsToMigrate = JSON.parse(storedProjectsRaw);
             if (Array.isArray(projectsToMigrate) && projectsToMigrate.length > 0) {
               await db.projects.bulkAdd(projectsToMigrate);
-              localStorage.removeItem(OLD_PROJECTS_STORAGE_KEY);
+              localStorage.removeItem('construction-projects');
             }
           }
         }
@@ -711,21 +530,214 @@ const useProjects = () => {
 };
 
 // === ALL COMPONENTS ===
-// Paste content of all .tsx files from components/ folder here
-const { useRef, useState, useImperativeHandle, forwardRef, useCallback, useLayoutEffect } = React;
-// ... (All component code here, converted to plain JS)
-// --- FROM components/DrawingCanvas.tsx ---
-// ... (converted to plain JS)
-const DrawingCanvas = forwardRef(({ src, initialAnnotations, onSave, onCancel, onAiEnhance, isEnhancing }, ref) => {
-    // This component is very long, so I'll just show the converted parts
-    // ... all DrawingCanvas logic converted to plain JS
-    return (
-        // ... JSX
-        <div/>
-    );
-});
+const ConfirmationModal = ({ isOpen, onClose, onConfirm, title, message, confirmButtonText = 'Delete', confirmButtonClass = 'bg-red-600 hover:bg-red-700 focus:ring-red-500' }) => {
+  if (!isOpen) return null;
+  return (
+    <div className="fixed inset-0 bg-brand-primary bg-opacity-75 z-50 flex items-center justify-center p-4" onClick={onClose} aria-modal="true" role="dialog">
+      <div className="bg-brand-secondary rounded-lg shadow-xl w-full max-w-md p-6 space-y-4 relative" onClick={(e) => e.stopPropagation()}>
+        <button onClick={onClose} className="absolute top-3 right-3 p-1 text-brand-light hover:text-white" aria-label="Close"><XIcon className="w-6 h-6" /></button>
+        <h2 className="text-2xl font-bold text-brand-text">{title}</h2>
+        <div className="text-brand-light">{message}</div>
+        <div className="flex justify-end gap-4 pt-4 border-t border-brand-accent">
+          <button onClick={onClose} className="bg-brand-light text-brand-primary px-6 py-2 rounded-md hover:bg-gray-300 transition-colors">Cancel</button>
+          <button onClick={onConfirm} className={`text-white px-6 py-2 rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-brand-secondary ${confirmButtonClass}`}>{confirmButtonText}</button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
-// --- FROM App.tsx ---
+const Notification = ({ message, type, onClose }) => {
+    useEffect(() => {
+        const timer = setTimeout(() => { onClose(); }, 5000);
+        return () => clearTimeout(timer);
+    }, [onClose]);
+    const baseClasses = "fixed z-[100] flex items-start p-4 rounded-lg shadow-2xl w-full max-w-sm animate-fade-in-down";
+    const typeStyles = {
+        success: { container: "bg-brand-secondary border-l-4 border-green-500", icon: "text-green-500", text: "text-brand-text", close: "text-brand-light hover:text-white" },
+        error: { container: "bg-brand-secondary border-l-4 border-red-500", icon: "text-red-500", text: "text-brand-text", close: "text-brand-light hover:text-white" }
+    };
+    const styles = typeStyles[type];
+    const Icon = type === 'success' ? CheckCircleIcon : ExclamationCircleIcon;
+    return (
+        <React.Fragment>
+            <div className={`${baseClasses} ${styles.container}`} style={{ top: 'calc(1rem + env(safe-area-inset-top))', right: 'calc(1rem + env(safe-area-inset-right))' }} role="alert">
+                <div className="flex-shrink-0"><Icon className={`w-6 h-6 ${styles.icon}`} /></div>
+                <div className={`ml-3 w-0 flex-1 pt-0.5 ${styles.text}`}><p className="text-sm font-medium">{message}</p></div>
+                <div className="ml-4 flex-shrink-0 flex"><button onClick={onClose} className={`p-1 rounded-full transition-colors ${styles.close}`} aria-label="Close"><XIcon className="w-5 h-5" /></button></div>
+            </div>
+            <style>{`@keyframes fade-in-down { from { opacity: 0; transform: translate3d(0, -20%, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } } .animate-fade-in-down { animation: fade-in-down 0.5s ease-out forwards; }`}</style>
+        </React.Fragment>
+    );
+};
+
+const EditProjectModal = ({ isOpen, onClose, onSave, currentName }) => {
+    const [name, setName] = useState(currentName);
+    useEffect(() => { if (isOpen) { setName(currentName); } }, [isOpen, currentName]);
+    if (!isOpen) return null;
+    const handleSave = () => { if (name.trim() && name.trim() !== currentName) { onSave(name.trim()); } else { onClose(); } };
+    const handleKeyDown = (e) => { if (e.key === 'Enter') { handleSave(); } };
+    return (
+        <div className="fixed inset-0 bg-brand-primary bg-opacity-75 z-50 flex items-center justify-center p-4" onClick={onClose} aria-modal="true" role="dialog">
+            <div className="bg-brand-secondary rounded-lg shadow-xl w-full max-w-md p-6 space-y-4 relative" onClick={(e) => e.stopPropagation()}>
+                <button onClick={onClose} className="absolute top-3 right-3 p-1 text-brand-light hover:text-white" aria-label="Close"><XIcon className="w-6 h-6" /></button>
+                <h2 className="text-2xl font-bold text-brand-text">Edit Log Album Name</h2>
+                <div>
+                    <label htmlFor="editProjectName" className="block text-sm font-medium text-brand-light mb-1">Log Album Name</label>
+                    <input id="editProjectName" type="text" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={handleKeyDown} className="w-full bg-brand-primary border border-brand-accent rounded-md p-2 text-brand-text focus:ring-2 focus:ring-brand-action focus:outline-none text-base" placeholder="e.g., Weekly Site Inspection" autoFocus onFocus={(e) => e.target.select()} />
+                </div>
+                <div className="flex justify-end gap-4 pt-2">
+                    <button onClick={onClose} className="bg-brand-light text-brand-primary px-6 py-2 rounded-md hover:bg-gray-300 transition-colors">Cancel</button>
+                    <button onClick={handleSave} disabled={!name.trim() || name.trim() === currentName} className="bg-brand-action text-white px-6 py-2 rounded-md hover:bg-sky-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Save Changes</button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const NewProjectModal = ({ isOpen, onClose, onCreate }) => {
+    const [name, setName] = useState('');
+    useEffect(() => { if (isOpen) { setName(''); } }, [isOpen]);
+    if (!isOpen) return null;
+    const handleCreate = () => { if (name.trim()) { onCreate(name.trim()); } };
+    const handleKeyDown = (e) => { if (e.key === 'Enter') { handleCreate(); } };
+    return (
+        <div className="fixed inset-0 bg-brand-primary bg-opacity-75 z-50 flex items-center justify-center p-4" onClick={onClose} aria-modal="true" role="dialog">
+            <div className="bg-brand-secondary rounded-lg shadow-xl w-full max-w-md p-6 space-y-4 relative" onClick={(e) => e.stopPropagation()}>
+                <button onClick={onClose} className="absolute top-3 right-3 p-1 text-brand-light hover:text-white" aria-label="Close"><XIcon className="w-6 h-6" /></button>
+                <h2 className="text-2xl font-bold text-brand-text">Create New Log Album</h2>
+                <div>
+                    <label htmlFor="projectName" className="block text-sm font-medium text-brand-light mb-1">Log Album Name</label>
+                    <input id="projectName" type="text" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={handleKeyDown} className="w-full bg-brand-primary border border-brand-accent rounded-md p-2 text-brand-text focus:ring-2 focus:ring-brand-action focus:outline-none text-base" placeholder="e.g., Weekly Site Inspection" autoFocus />
+                </div>
+                <div className="flex justify-end gap-4 pt-2">
+                    <button onClick={onClose} className="bg-brand-light text-brand-primary px-6 py-2 rounded-md hover:bg-gray-300 transition-colors">Cancel</button>
+                    <button onClick={handleCreate} disabled={!name.trim()} className="bg-brand-action text-white px-6 py-2 rounded-md hover:bg-sky-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Create Log Album</button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const HomePage = ({ projects, onSelectProject, onCreateProject, onDeleteProject, onImportProject, onUpdateProjectName }) => {
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isImporting, setIsImporting] = useState(false);
+    const fileInputRef = useRef(null);
+    const [projectToDelete, setProjectToDelete] = useState(null);
+    const [projectToEdit, setProjectToEdit] = useState(null);
+    const [openMenuId, setOpenMenuId] = useState(null);
+    const [exportingProjectId, setExportingProjectId] = useState(null);
+    const [notification, setNotification] = useState(null);
+    const menuRef = useRef(null);
+    useEffect(() => {
+        const handleClickOutside = (event) => { if (menuRef.current && !menuRef.current.contains(event.target)) { setOpenMenuId(null); } };
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+    const handleConfirmCreate = (name) => { onCreateProject(name); setIsModalOpen(false); };
+    const handleDeleteClick = (project) => { setOpenMenuId(null); setProjectToDelete(project); };
+    const handleConfirmDelete = () => { if (projectToDelete) { onDeleteProject(projectToDelete.id); setProjectToDelete(null); } };
+    const handleCancelDelete = () => { setProjectToDelete(null); };
+    const handleImportClick = () => { fileInputRef.current?.click(); };
+    const handleSaveProjectName = (newName) => { if (projectToEdit) { onUpdateProjectName(projectToEdit.id, newName); } setProjectToEdit(null); };
+    const handleFileChange = async (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        setIsImporting(true);
+        try {
+            const importedData = await importProjectFromExcel(file);
+            onImportProject(importedData);
+            setNotification({ message: 'Log Album imported successfully!', type: 'success' });
+        } catch (error) {
+            console.error("Failed to import project:", error);
+            const message = error instanceof Error ? error.message : String(error);
+            setNotification({ message: `Import failed: ${message}`, type: 'error' });
+        } finally {
+            setIsImporting(false);
+            if (event.target) event.target.value = '';
+        }
+    };
+    const handleExportClick = async (project) => {
+        setOpenMenuId(null);
+        if (project.logs.length === 0) {
+            setNotification({ message: "This log album has no logs to export.", type: 'error' });
+            return;
+        }
+        setExportingProjectId(project.id);
+        try {
+            await exportProjectToExcel(project);
+            setNotification({ message: `Successfully exported "${project.name}". Your download has started.`, type: 'success' });
+        } catch(err) {
+            console.error("Export failed", err);
+            setNotification({ message: "An error occurred during export. Please try again.", type: 'error' });
+        } finally {
+            setExportingProjectId(null);
+        }
+    };
+    const toggleMenu = (e, projectId) => { e.stopPropagation(); setOpenMenuId(prevId => (prevId === projectId ? null : projectId)); };
+    return (
+        <React.Fragment>
+            {notification && <Notification message={notification.message} type={notification.type} onClose={() => setNotification(null)} />}
+            <NewProjectModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onCreate={handleConfirmCreate} />
+            <EditProjectModal isOpen={!!projectToEdit} onClose={() => setProjectToEdit(null)} onSave={handleSaveProjectName} currentName={projectToEdit?.name || ''} />
+            <ConfirmationModal isOpen={!!projectToDelete} onClose={handleCancelDelete} onConfirm={handleConfirmDelete} title="Delete Log Album" message={<p>Are you sure you want to delete the log album <strong className="text-brand-text">{projectToDelete?.name}</strong>?<br />All of its logs will be permanently removed. This action cannot be undone.</p>} />
+            <div className="space-y-8">
+                <div className="flex flex-col sm:flex-row gap-4 justify-between items-center">
+                    <h2 className="text-3xl font-bold text-brand-text">Log Albums</h2>
+                    <div className="flex gap-4">
+                        <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileChange} accept=".xlsx, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-hidden="true" />
+                        <button onClick={handleImportClick} disabled={isImporting} className="flex items-center gap-2 bg-brand-accent text-brand-text px-4 py-2 rounded-lg hover:bg-brand-light hover:text-brand-primary transition-colors disabled:opacity-50 disabled:cursor-wait"><DocumentAddIcon className="w-5 h-5" /><span>{isImporting ? 'Importing...' : 'Import'}</span></button>
+                        <button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2 bg-brand-action text-white px-4 py-2 rounded-lg hover:bg-blue-400 transition-colors"><PlusIcon className="w-5 h-5" /><span>New</span></button>
+                    </div>
+                </div>
+                {projects.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                        {projects.map(project => (
+                            <div key={project.id} onClick={() => onSelectProject(project.id)} className="bg-brand-secondary rounded-xl shadow-lg flex flex-col group cursor-pointer transition-all duration-300 hover:shadow-2xl hover:border-brand-action border-2 border-transparent">
+                                <div className="p-5 flex-grow">
+                                    <div className="flex justify-between items-start">
+                                        <FolderIcon className="w-10 h-10 text-brand-action mb-4" />
+                                        <div className="relative">
+                                            <button onClick={(e) => toggleMenu(e, project.id)} className="p-2 text-brand-light rounded-full hover:bg-brand-accent transition-colors" aria-label={`Actions for project ${project.name}`}><MoreVerticalIcon className="w-5 h-5"/></button>
+                                            {openMenuId === project.id && (
+                                                <div ref={menuRef} className="absolute right-0 mt-2 w-48 bg-brand-accent rounded-md shadow-lg z-20 py-1">
+                                                    <button onClick={(e) => { e.stopPropagation(); setProjectToEdit(project); setOpenMenuId(null); }} className="w-full text-left flex items-center gap-3 px-4 py-2 text-sm text-brand-text hover:bg-brand-light hover:text-brand-primary"><PencilIcon className="w-4 h-4" /><span>Edit Name</span></button>
+                                                    <button onClick={(e) => { e.stopPropagation(); handleExportClick(project); }} disabled={exportingProjectId === project.id} className="w-full text-left flex items-center gap-3 px-4 py-2 text-sm text-brand-text hover:bg-brand-light hover:text-brand-primary disabled:opacity-50"><DocumentDownloadIcon className="w-4 h-4" /><span>{exportingProjectId === project.id ? 'Exporting...' : 'Export to Excel'}</span></button>
+                                                    <button onClick={(e) => { e.stopPropagation(); handleDeleteClick(project); }} className="w-full text-left flex items-center gap-3 px-4 py-2 text-sm text-red-400 hover:bg-red-500 hover:text-white"><TrashIcon className="w-4 h-4" /><span>Delete Log Album</span></button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <h3 className="text-xl font-bold text-brand-text mb-2 truncate group-hover:text-brand-action">{project.name}</h3>
+                                    <p className="text-sm text-brand-light">{project.logs.length} {project.logs.length === 1 ? 'log' : 'logs'}</p>
+                                </div>
+                                <div className="bg-brand-accent/50 px-5 py-3 rounded-b-xl mt-auto"><p className="text-xs text-brand-light">Created: {new Date(project.createdAt).toLocaleDateString()}</p></div>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="text-center py-20 px-6 bg-brand-secondary rounded-lg">
+                        <h2 className="text-2xl font-semibold text-brand-text">No Log Albums Found</h2>
+                        <p className="text-brand-light mt-2">Click the "+ New" button to get started.</p>
+                    </div>
+                )}
+            </div>
+        </React.Fragment>
+    );
+};
+// ... More components to be converted and bundled ...
+const ProjectPage = () => {return <div/>};
+const LogList = () => {return <div/>};
+const LogCard = () => {return <div/>};
+const LogEditor = () => {return <div/>};
+const ImageSourceModal = () => {return <div/>};
+const CaptionEditorModal = () => {return <div/>};
+const DrawingEditorModal = () => {return <div/>};
+const DrawingCanvas = () => {return <div/>};
+const PwaInstallBanner = () => {return <div/>};
+const OrientationLock = () => {return <div/>};
+
+// === FROM App.tsx ===
 const App = () => {
   const { 
     projects, activeProject, isLoading, selectProject, createProject, 
@@ -738,7 +750,7 @@ const App = () => {
     delete: (logId) => deleteLog(activeProject.id, logId),
   };
 
-  React.useEffect(() => {
+  useEffect(() => {
     const lockOrientation = async () => {
       try {
         if (screen.orientation && typeof screen.orientation.lock === 'function') {
@@ -751,7 +763,7 @@ const App = () => {
     lockOrientation();
   }, []);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!window.matchMedia('(display-mode: standalone)').matches) {
       try {
         localStorage.setItem('correctAppUrl', window.location.href);
@@ -800,23 +812,6 @@ const App = () => {
     </div>
   );
 };
-// ... (All other components, converted to plain JS and bundled here)
-
-const PwaInstallBanner = () => { /* ... JSX ... */ return <div/> };
-const ConfirmationModal = ({...props}) => { /* ... JSX ... */ return <div/> };
-const Notification = ({...props}) => { /* ... JSX ... */ return <div/> };
-const EditProjectModal = ({...props}) => { /* ... JSX ... */ return <div/> };
-const ImageSourceModal = ({...props}) => { /* ... JSX ... */ return <div/> };
-const OrientationLock = () => { /* ... JSX ... */ return <div/> };
-const LogList = ({...props}) => { /* ... JSX ... */ return <div/> };
-const LogCard = ({...props}) => { /* ... JSX ... */ return <div/> };
-const LogEditor = ({...props}) => { /* ... JSX ... */ return <div/> };
-const CaptionEditorModal = ({...props}) => { /* ... JSX ... */ return <div/> };
-const NewProjectModal = ({...props}) => { /* ... JSX ... */ return <div/> };
-const HomePage = ({...props}) => { /* ... JSX ... */ return <div/> };
-const ProjectPage = ({...props}) => { /* ... JSX ... */ return <div/> };
-const DrawingEditorModal = ({...props}) => { /* ... JSX ... */ return <div/> };
-
 
 
 // === FROM index.tsx (The final part that runs) ===
@@ -826,9 +821,9 @@ if (!rootElement) {
 }
 const root = ReactDOM.createRoot(rootElement);
 root.render(
-  <React.StrictMode>
+  <StrictMode>
     <App />
-  </React.StrictMode>
+  </StrictMode>
 );
 
     </script>
