@@ -55,8 +55,6 @@
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
     <script src="https://unpkg.com/dexie@latest/dist/dexie.js"></script>
-    <!-- Add Babel Standalone for in-browser JSX/TSX transpilation -->
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
     <style>
       /*
         Prevent mobile browsers from zooming in on form inputs.
@@ -101,8 +99,7 @@
         });
       }
     </script>
-    <!-- Changed type to "text/babel" for Babel to transpile it -->
-    <script type="text/babel" data-type="module">
+    <script type="module">
 // --- START OF BUNDLED APPLICATION CODE ---
 import React from 'react';
 import ReactDOM from 'react-dom/client';
@@ -388,11 +385,11 @@ const fileToGenerativePart = (dataUrl) => {
   };
 };
 const enhanceImage = async (base64ImageData) => {
-  if (!process.env.API_KEY) {
-    throw new Error("API_KEY environment variable not set.");
+  if (!window.GEMINI_API_KEY) {
+    throw new Error("API key is not configured. Please contact the administrator.");
   }
   const { GoogleGenAI, Modality } = await import('@google/genai');
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const ai = new GoogleGenAI({ apiKey: window.GEMINI_API_KEY });
   const textPart = {
     text: 'Sharpen and enhance this image. Improve clarity, lighting, and focus on details. Make it look like a high-quality photo suitable for a construction quality inspection report.',
   };
