@@ -101,7 +101,3628 @@
         });
       }
     </script>
-    <script type="text/babel" src="./index.tsx"></script>
+    <script type="text/babel">
+// Polyfill for process
+var process = { env: {} };
+
+// Import React and ReactDOM which are defined in the importmap
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { GoogleGenAI, Modality } from "@google/genai";
+
+// === FROM types.ts ===
+type TextObject = {
+  id: number;
+  x: number;
+  y: number;
+  value: string;
+  color: string;
+  fontSize: number;
+};
+
+interface AnnotationState {
+  drawingDataUrl: string;
+  texts: TextObject[];
+}
+
+interface LogImage {
+  id: string; // Unique ID for each image
+  originalDataUrl: string;
+  annotatedDataUrl: string;
+  annotations?: AnnotationState;
+  caption?: string; // Optional caption for each image
+}
+
+interface Log {
+  id: string;
+  description: string;
+  timestamp: number;
+  images: LogImage[];
+}
+
+interface Project {
+  id: string;
+  name: string;
+  createdAt: number;
+  logs: Log[];
+}
+
+// === FROM components/icons/Icons.tsx ===
+type IconProps = {
+  className?: string;
+  style?: React.CSSProperties;
+};
+
+const SnapLogIcon: React.FC<IconProps> = ({ className }) => (
+    <svg viewBox="0 0 100 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="5" y="5" width="90" height="110" rx="8" fill="#F3F4F6"/>
+        <rect x="15" y="15" width="70" height="70" fill="#1F2937"/>
+        <path d="M30 50 L45 65 L70 40" stroke="#3B82F6" strokeWidth="10" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+);
+
+const CameraIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2-2V9z" />
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+  </svg>
+);
+
+const ClipboardListIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+    </svg>
+);
+
+const PlusIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+  </svg>
+);
+
+const PencilIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.5L15.232 5.232z" />
+  </svg>
+);
+
+const TrashIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+  </svg>
+);
+
+const SearchIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+  </svg>
+);
+
+const SortAscendingIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+    </svg>
+);
+
+const SortDescendingIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4 4m0 0l4-4m-4 4v-12" />
+    </svg>
+);
+
+const UploadIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+  </svg>
+);
+
+const SparklesIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+  </svg>
+);
+
+const PaletteIcon: React.FC<IconProps> = ({ className, ...props }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" {...props}>
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+    </svg>
+);
+
+const UndoIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+    </svg>
+);
+
+const XIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+  </svg>
+);
+
+const DownloadIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+  </svg>
+);
+
+const ImageIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+  </svg>
+);
+
+const ArrowLeftIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+  </svg>
+);
+
+const FolderIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+    </svg>
+);
+
+const DocumentDownloadIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+  </svg>
+);
+
+const DocumentAddIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+  </svg>
+);
+
+const ShareIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+        <polyline points="16 6 12 2 8 6" />
+        <line x1="12" y1="2" x2="12" y2="15" />
+    </svg>
+);
+
+const MoreVerticalIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="12" cy="5" r="1" />
+        <circle cx="12" cy="19" r="1" />
+    </svg>
+);
+
+const InstallDesktopIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 11V3m0 8l-3-3m3 3l3-3" />
+    </svg>
+);
+
+const AddToHomeScreenIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 13h6m-3-3v6m-9 4V7a2 2 0 012-2h10a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+    </svg>
+);
+
+const HandIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="5 9 2 12 5 15"></polyline>
+        <polyline points="9 5 12 2 15 5"></polyline>
+        <polyline points="15 19 12 22 9 19"></polyline>
+        <polyline points="19 9 22 12 19 15"></polyline>
+        <line x1="2" y1="12" x2="22" y2="12"></line>
+        <line x1="12" y1="2" x2="12" y2="22"></line>
+    </svg>
+);
+
+const HomeIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 22V12h6v10" />
+  </svg>
+);
+
+const ZoomInIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3h-6" />
+  </svg>
+);
+
+const ZoomOutIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7" />
+    </svg>
+);
+
+const ResetViewIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5m-5 5L4 20m0 0h4m-4 0v-4m11 5l5-5m0 0v4m0-4h-4" />
+    </svg>
+);
+
+const TypeIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7V4h16v3M9 20h6M12 4v16" />
+    </svg>
+);
+
+const CheckCircleIcon: React.FC<IconProps> = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+  </svg>
+);
+
+const CropIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5v10a1 1 0 001 1h10" />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 19V9a1 1 0 00-1-1H5" />
+    </svg>
+);
+
+const ExclamationCircleIcon: React.FC<IconProps> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+);
+
+const RotateDeviceIcon: React.FC<IconProps> = ({ className }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
+    <path d="M8.5 4H15.5C16.3284 4 17 4.67157 17 5.5V18.5C17 19.3284 16.3284 20 15.5 20H8.5C7.67157 20 7 19.3284 7 18.5V5.5C7 4.67157 7.67157 4 8.5 4Z" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+    <path d="M4 12C4 8.68629 6.68629 6 10 6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+    <path d="M10 9L10 6L7 6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+);
+
+// === FROM services/dbService.ts ===
+// Dexie is loaded from a script tag in index.html, so we declare it to satisfy TypeScript.
+declare var Dexie: any;
+
+// Define the structure of our database class that extends Dexie
+class SnapLogDB extends Dexie {
+  projects: any; // More specific typing would be Dexie.Table<Project, string>
+
+  constructor() {
+    super('SnapLogDB'); // The name of our database
+    this.version(1).stores({
+      // The 'id' property of our Project object will be the primary key.
+      // 'createdAt' is indexed to allow for efficient sorting.
+      projects: 'id, createdAt', 
+    });
+    this.projects = this.table('projects');
+  }
+}
+
+// --- LAZY INITIALIZATION PATTERN ---
+// This is critical for preventing startup race conditions. We do not create the DB
+// instance immediately. Instead, we create it only on the first request.
+let db: SnapLogDB | null = null;
+
+/**
+ * Gets the singleton database instance, creating it if it doesn't exist.
+ * This "lazy loading" approach is a robust way to avoid startup errors.
+ * @returns {SnapLogDB} The singleton instance of the database.
+ */
+const getDb = (): SnapLogDB => {
+  if (!db) {
+    if (typeof Dexie === 'undefined') {
+      throw new Error('Dexie library is not loaded. Please check the script tag in index.html.');
+    }
+    console.log("Initializing IndexedDB connection...");
+    db = new SnapLogDB();
+  }
+  return db;
+};
+
+// === FROM services/geminiService.ts ===
+/**
+ * Resizes an image from a data URL to a maximum dimension, preserving aspect ratio.
+ * It also converts the image to JPEG format for consistency and size reduction.
+ * @param dataUrl The base64 data URL of the image.
+ * @param maxDimension The maximum width or height of the resized image.
+ * @returns A promise that resolves with the new JPEG data URL.
+ */
+const resizeImage = (dataUrl: string, maxDimension: number): Promise<string> => {
+  return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+          let { width, height } = img;
+
+          // Only resize if the image is larger than the max dimension
+          if (width > maxDimension || height > maxDimension) {
+              if (width > height) {
+                  height = Math.round((height * maxDimension) / width);
+                  width = maxDimension;
+              } else {
+                  width = Math.round((width * maxDimension) / height);
+                  height = maxDimension;
+              }
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+
+          if (!ctx) {
+              return reject(new Error('Could not get canvas context for image resizing.'));
+          }
+          
+          ctx.drawImage(img, 0, 0, width, height);
+          
+          // Convert to JPEG for consistency and smaller payload. Quality 0.9 is a good balance.
+          resolve(canvas.toDataURL('image/jpeg', 0.9)); 
+      };
+      img.onerror = () => {
+          reject(new Error('Failed to load image for resizing. It may be corrupt or in an unsupported format.'));
+      };
+      img.src = dataUrl;
+  });
+};
+
+
+// Utility function to convert image data URL to parts for Gemini API
+const fileToGenerativePart = (dataUrl: string) => {
+  const match = dataUrl.match(/^data:(.+);base64,(.+)$/);
+  if (!match) {
+    throw new Error('Invalid data URL format');
+  }
+  const mimeType = match[1];
+  const data = match[2];
+  return {
+    inlineData: {
+      mimeType,
+      data,
+    },
+  };
+};
+
+const enhanceImage = async (base64ImageData: string): Promise<string> => {
+  // Read the API key from the global window object, injected by Netlify.
+  if (!(window as any).GEMINI_API_KEY) {
+    throw new Error("API key is not configured. Please contact the administrator.");
+  }
+  const ai = new GoogleGenAI({ apiKey: (window as any).GEMINI_API_KEY });
+  
+  const textPart = {
+    text: 'Sharpen and enhance this image. Improve clarity, lighting, and focus on details. Make it look like a high-quality photo suitable for a construction quality inspection report.',
+  };
+
+  try {
+    // Resize the image before sending to the API to prevent payload size issues
+    // and standardize the format. 1024px is a safer max dimension for mobile.
+    const resizedImageData = await resizeImage(base64ImageData, 1024);
+    const imagePart = fileToGenerativePart(resizedImageData);
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash-image-preview',
+      contents: {
+        parts: [imagePart, textPart],
+      },
+      config: {
+          responseModalities: [Modality.IMAGE, Modality.TEXT],
+      },
+    });
+    
+    // Find the image part in the response
+    for (const part of response.candidates[0].content.parts) {
+      if (part.inlineData) {
+        const enhancedBase64 = part.inlineData.data;
+        const mimeType = part.inlineData.mimeType;
+        return `data:${mimeType};base64,${enhancedBase64}`;
+      }
+    }
+
+    // If no image part is found, it's an error.
+    throw new Error('AI did not return an enhanced image.');
+
+  } catch (error) {
+    console.error("Error enhancing image with Gemini API:", error);
+    // Re-throw a more user-friendly error
+    throw new Error("Failed to enhance the image. The AI service may be unavailable or the image format is not supported.");
+  }
+};
+
+// === FROM services/excelExportService.ts ===
+declare var ExcelJS: any;
+
+// Helper to get image dimensions and buffer, which is necessary for aspect ratio calculations.
+const base64ToImageWithDimensions = (dataUrl: string): Promise<{ buffer: ArrayBuffer; extension: string; width: number; height: number } | null> => {
+  return new Promise((resolve) => {
+    const match = dataUrl.match(/^data:image\/(.+);base64,(.+)$/);
+    if (!match) {
+      console.warn("Could not parse data URL, skipping image:", dataUrl.substring(0, 50) + "...");
+      resolve(null);
+      return;
+    }
+    const extension = match[1];
+    const base64 = match[2];
+    
+    const img = new Image();
+    img.onload = () => {
+      const binaryStr = window.atob(base64);
+      const len = binaryStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+      resolve({
+        buffer: bytes.buffer,
+        extension,
+        width: img.width,
+        height: img.height,
+      });
+    };
+    img.onerror = () => {
+      console.error("Failed to load image from data URL to get dimensions.");
+      resolve(null);
+    };
+    img.src = dataUrl;
+  });
+};
+
+
+const exportProjectToExcel = async (project: Project): Promise<void> => {
+  if (typeof ExcelJS === 'undefined') {
+    throw new Error('ExcelJS library is not loaded. Please check the script tag in index.html.');
+  }
+
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet(`${project.name.substring(0, 25)} Logs`);
+
+  // --- Title and Headers ---
+  worksheet.mergeCells('A1:E1');
+  const titleCell = worksheet.getCell('A1');
+  titleCell.value = `Log Album: ${project.name}`;
+  titleCell.font = { name: 'Calibri', size: 16, bold: true };
+  titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  const headerRow = worksheet.addRow([
+    'Log ID',
+    'Date Logged',
+    'Main Description',
+    'Photo Caption',
+    'Photo' // Moved to the rightmost column for better readability
+  ]);
+  
+  headerRow.eachCell(cell => {
+    cell.font = { name: 'Calibri', size: 12, bold: true };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FFD3D3D3' } // Light grey
+    };
+    cell.border = {
+        bottom: { style: 'thin' }
+    };
+  });
+
+  // --- Column Widths ---
+  worksheet.getColumn('A').width = 20; // Log ID
+  worksheet.getColumn('B').width = 20; // Date
+  worksheet.getColumn('C').width = 50; // Description
+  worksheet.getColumn('D').width = 35; // Caption
+  worksheet.getColumn('E').width = 30; // Photo (approx 210px wide)
+
+  // --- Data Rows ---
+  let rowCounter = 3; // Start data from row 3
+  for (const log of project.logs) {
+    const logDate = new Date(log.timestamp).toLocaleString();
+    
+    if (log.images && log.images.length > 0) {
+        for (const image of log.images) {
+            const dataRow = worksheet.addRow([
+                log.id,
+                logDate,
+                log.description,
+                image.caption || 'NA',
+                '' // Placeholder for image
+            ]);
+            dataRow.alignment = { vertical: 'top', wrapText: true };
+
+            const imageData = await base64ToImageWithDimensions(image.annotatedDataUrl);
+            
+            if (imageData) {
+                const { buffer, extension, width, height } = imageData;
+                const imageId = workbook.addImage({
+                    buffer: buffer,
+                    extension: extension as 'jpeg' | 'png' | 'gif',
+                });
+
+                // Calculate the required row height to maintain aspect ratio.
+                const columnWidthInPixels = 200; // Approximate pixel width for a column width of 30.
+                const aspectRatio = height / width;
+                const imageHeightInPixels = Math.round(columnWidthInPixels * aspectRatio);
+
+                const row = worksheet.getRow(rowCounter);
+                
+                // Set row height based on the scaled image height. A buffer is added for reliability.
+                row.height = (imageHeightInPixels * 0.75) * 1.6;
+
+                worksheet.addImage(imageId, {
+                  // Anchor top-left of image to top-left of cell E<rowCounter>.
+                  // Column E is index 4. The row index is 0-based.
+                  tl: { col: 4, row: rowCounter - 1 },
+                  
+                  // Anchor bottom-right of image to bottom-right of cell E<rowCounter>.
+                  // This is done by specifying the top-left of the next cell (F<rowCounter+1>).
+                  br: { col: 5, row: rowCounter },
+
+                  // 'twoCell' corresponds to the "Move and size with cells" property in Excel.
+                  editAs: 'twoCell'
+                });
+            }
+            rowCounter++;
+        }
+    } else {
+        // Log with no images
+        const dataRow = worksheet.addRow([
+            log.id,
+            logDate,
+            log.description,
+            'NA',
+            'No Image'
+        ]);
+        dataRow.alignment = { vertical: 'top', wrapText: true };
+        rowCounter++;
+    }
+  }
+
+  // --- Generate and Download File ---
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  
+  // Sanitize file name
+  const sanitizedProjectName = project.name.replace(/[\\/:"*?<>|]/g, '').trim() || 'Untitled';
+  link.download = `SnapLog_Export_${sanitizedProjectName}.xlsx`;
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  
+  // Revoke the object URL to free up memory
+  URL.revokeObjectURL(link.href);
+};
+
+// === FROM services/excelImportService.ts ===
+function bufferToBase64(buffer: ArrayBuffer, extension: string): string {
+  let binary = '';
+  const bytes = new Uint8Array(buffer);
+  const len = bytes.byteLength;
+  for (let i = 0; i < len; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  const base64 = window.btoa(binary);
+  const mimeType = extension === 'jpeg' ? 'image/jpeg' : `image/${extension}`;
+  return `data:${mimeType};base64,${base64}`;
+}
+
+const importProjectFromExcel = async (file: File): Promise<Omit<Project, 'id' | 'createdAt'>> => {
+  if (typeof ExcelJS === 'undefined') {
+    throw new Error('ExcelJS library is not loaded. Please check the script tag in index.html.');
+  }
+
+  const arrayBuffer = await file.arrayBuffer();
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(arrayBuffer);
+
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet) {
+    throw new Error("No worksheet found in the Excel file.");
+  }
+
+  const titleCell = worksheet.getCell('A1').value?.toString() || '';
+  const projectNameMatch = titleCell.match(/(?:Project|Log Album): (.*)/);
+  const name = projectNameMatch ? projectNameMatch[1].trim() : `Imported Album ${new Date().toLocaleDateString()}`;
+
+  const imageMap = new Map<number, string>();
+  worksheet.getImages().forEach(image => {
+    const imageModel = workbook.getImage(image.imageId);
+    const base64 = bufferToBase64(imageModel.buffer, imageModel.extension);
+    const rowNumber = image.range.tl.nativeRow + 1;
+    imageMap.set(rowNumber, base64);
+  });
+  
+  // Dynamically find column indices from header
+  const headerRow = worksheet.getRow(2);
+  const columnIndices: { [key: string]: number } = {};
+  headerRow.eachCell((cell, colNumber) => {
+    const headerText = cell.value?.toString().toLowerCase() || '';
+    if (headerText.includes('log id')) columnIndices.logId = colNumber;
+    if (headerText.includes('date logged')) columnIndices.timestamp = colNumber;
+    if (headerText.includes('main description')) columnIndices.description = colNumber;
+    if (headerText.includes('photo caption')) columnIndices.caption = colNumber;
+  });
+
+  if (!columnIndices.logId || !columnIndices.timestamp || !columnIndices.description) {
+      throw new Error("Could not find required columns (Log ID, Date Logged, Main Description) in the Excel file. Please use the template from an exported file.");
+  }
+
+
+  const logsMap = new Map<string, Log>();
+  let fallbackIdCounter = 0;
+  
+  worksheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+    if (rowNumber <= 2) return; // Skip title and header
+
+    let logId = row.getCell(columnIndices.logId).value?.toString() || `fallback-id-${fallbackIdCounter++}`;
+    const timestampVal = row.getCell(columnIndices.timestamp).value;
+    const descriptionVal = row.getCell(columnIndices.description).value;
+    const captionVal = columnIndices.caption ? row.getCell(columnIndices.caption).value : '';
+
+    if (!timestampVal && !descriptionVal) return;
+
+    const captionText = captionVal?.toString().trim();
+    // Convert "NA" or "Nil" (for backward compatibility) back to an empty caption
+    const finalCaption = (captionText === 'NA' || captionText === 'Nil') ? undefined : captionText;
+
+    const imageDataUrl = imageMap.get(rowNumber) || '';
+    const newImage: LogImage = {
+        id: `img-imported-${rowNumber}`,
+        originalDataUrl: imageDataUrl,
+        annotatedDataUrl: imageDataUrl,
+        caption: finalCaption
+    };
+
+    if (logsMap.has(logId)) {
+        // Log already exists, just add the new image
+        const existingLog = logsMap.get(logId)!;
+        existingLog.images.push(newImage);
+    } else {
+        // This is the first time we see this Log ID, create a new Log
+        const description = descriptionVal?.toString() || '';
+        const dateCandidate = timestampVal ? new Date(String(timestampVal)) : null;
+        const timestamp = (dateCandidate && !isNaN(dateCandidate.getTime())) 
+                          ? dateCandidate.getTime() 
+                          : Date.now() - (logsMap.size * 1000);
+
+        const newLog: Log = {
+            id: logId,
+            description,
+            timestamp,
+            images: imageDataUrl ? [newImage] : [],
+        };
+        logsMap.set(logId, newLog);
+    }
+  });
+  
+  const logs = Array.from(logsMap.values());
+  logs.sort((a, b) => b.timestamp - a.timestamp);
+
+  return { name, logs };
+};
+
+// === FROM hooks/useProjects.ts ===
+const { useState, useEffect, useCallback, useMemo } = React;
+
+const OLD_PROJECTS_STORAGE_KEY = 'construction-projects';
+
+const useProjects = () => {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const initialize = async () => {
+      try {
+        const db = getDb();
+        const projectCount = await db.projects.count();
+
+        if (projectCount === 0) {
+          console.log("IndexedDB is empty, checking for data in localStorage to migrate...");
+          const storedProjectsRaw = localStorage.getItem(OLD_PROJECTS_STORAGE_KEY);
+          if (storedProjectsRaw) {
+            console.log("Found data in localStorage, migrating to IndexedDB...");
+            const projectsToMigrate = JSON.parse(storedProjectsRaw);
+            if (Array.isArray(projectsToMigrate) && projectsToMigrate.length > 0) {
+              await db.projects.bulkAdd(projectsToMigrate);
+              console.log(`Successfully migrated ${projectsToMigrate.length} projects.`);
+              // FINAL CLEANUP: Remove the old data from localStorage after migration.
+              localStorage.removeItem(OLD_PROJECTS_STORAGE_KEY);
+              console.log("Removed old data from localStorage.");
+            }
+          }
+        }
+        const allProjects = await db.projects.orderBy('createdAt').reverse().toArray();
+        setProjects(allProjects);
+      } catch (error) {
+        console.error("Failed to initialize or migrate database:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    initialize();
+  }, []);
+
+  const selectProject = useCallback((projectId: string | null) => {
+    setActiveProjectId(projectId);
+  }, []);
+
+  const createProject = useCallback(async (name: string) => {
+    const newProject: Project = {
+      name,
+      id: `project-${Date.now()}`,
+      createdAt: Date.now(),
+      logs: [],
+    };
+    setProjects(prev => [newProject, ...prev].sort((a, b) => b.createdAt - a.createdAt));
+    try {
+      await getDb().projects.add(newProject);
+    } catch (error) {
+      console.error("Failed to create project in DB:", error);
+      setProjects(prev => prev.filter(p => p.id !== newProject.id)); // Rollback on error
+    }
+  }, []);
+
+  const deleteProject = useCallback(async (projectId: string) => {
+    const originalProjects = [...projects];
+    setProjects(prev => prev.filter(p => p.id !== projectId));
+    setActiveProjectId(prevActiveId => (prevActiveId === projectId ? null : prevActiveId));
+    try {
+      await getDb().projects.delete(projectId);
+    } catch (error) {
+      console.error("Failed to delete project in DB:", error);
+      setProjects(originalProjects); // Rollback on error
+    }
+  }, [projects]);
+
+  const updateProjectName = useCallback(async (projectId: string, name: string) => {
+    if (!name.trim()) return;
+    const trimmedName = name.trim();
+    const originalProjects = [...projects];
+    setProjects(prev => prev.map(p => p.id === projectId ? { ...p, name: trimmedName } : p));
+    try {
+      await getDb().projects.update(projectId, { name: trimmedName });
+    } catch (error) {
+      console.error("Failed to update project name in DB:", error);
+      setProjects(originalProjects); // Rollback on error
+    }
+  }, [projects]);
+
+  const addLog = useCallback(async (projectId: string, logData: Omit<Log, 'id' | 'timestamp'>) => {
+    const newLog: Log = { ...logData, id: `log-${Date.now()}`, timestamp: Date.now() };
+    const originalProjects = [...projects];
+    setProjects(prev => prev.map(p => {
+      if (p.id === projectId) {
+        const updatedLogs = [newLog, ...p.logs].sort((a,b) => b.timestamp - a.timestamp);
+        return { ...p, logs: updatedLogs };
+      }
+      return p;
+    }));
+    try {
+      const project = await getDb().projects.get(projectId);
+      if (project) {
+        const updatedLogs = [newLog, ...project.logs].sort((a,b) => b.timestamp - a.timestamp);
+        await getDb().projects.update(projectId, { logs: updatedLogs });
+      } else { throw new Error("Project not found"); }
+    } catch (error) {
+      console.error("Failed to add log in DB:", error);
+      setProjects(originalProjects); // Rollback on error
+    }
+  }, [projects]);
+
+  const updateLog = useCallback(async (projectId: string, updatedLog: Log) => {
+    const originalProjects = [...projects];
+    setProjects(prev => prev.map(p => {
+      if (p.id === projectId) {
+        const updatedLogs = p.logs.map(l => l.id === updatedLog.id ? updatedLog : l).sort((a,b) => b.timestamp - a.timestamp);
+        return { ...p, logs: updatedLogs };
+      }
+      return p;
+    }));
+    try {
+      const project = await getDb().projects.get(projectId);
+      if (project) {
+        const updatedLogs = project.logs.map(l => l.id === updatedLog.id ? updatedLog : l).sort((a,b) => b.timestamp - a.timestamp);
+        await getDb().projects.update(projectId, { logs: updatedLogs });
+      } else { throw new Error("Project not found"); }
+    } catch (error) {
+      console.error("Failed to update log in DB:", error);
+      setProjects(originalProjects); // Rollback on error
+    }
+  }, [projects]);
+
+  const deleteLog = useCallback(async (projectId: string, logId: string) => {
+    const originalProjects = [...projects];
+    setProjects(prev => prev.map(p => {
+      if (p.id === projectId) {
+        return { ...p, logs: p.logs.filter(l => l.id !== logId) };
+      }
+      return p;
+    }));
+    try {
+      const project = await getDb().projects.get(projectId);
+      if (project) {
+        const updatedLogs = project.logs.filter(l => l.id !== logId);
+        await getDb().projects.update(projectId, { logs: updatedLogs });
+      } else { throw new Error("Project not found"); }
+    } catch (error) {
+      console.error("Failed to delete log in DB:", error);
+      setProjects(originalProjects); // Rollback on error
+    }
+  }, [projects]);
+
+  const importProject = useCallback(async (projectData: Omit<Project, 'id' | 'createdAt'>) => {
+    const newProject: Project = {
+      name: projectData.name,
+      id: `project-${Date.now()}`,
+      createdAt: Date.now(),
+      logs: projectData.logs.map((log, index) => ({
+        ...log, id: `log-${Date.now()}-${index}`,
+      })).sort((a, b) => b.timestamp - a.timestamp)
+    };
+    setProjects(prev => [newProject, ...prev].sort((a, b) => b.createdAt - a.createdAt));
+    try {
+      await getDb().projects.add(newProject);
+    } catch (error) {
+      console.error("Failed to import project to DB:", error);
+      setProjects(prev => prev.filter(p => p.id !== newProject.id)); // Rollback on error
+    }
+  }, []);
+
+  const activeProject = useMemo(() => {
+    return projects.find(p => p.id === activeProjectId) || null;
+  }, [projects, activeProjectId]);
+
+  return { projects, activeProject, isLoading, selectProject, createProject, deleteProject, addLog, updateLog, deleteLog, importProject, updateProjectName };
+};
+
+
+// === ALL COMPONENTS ===
+// Paste content of all .tsx files from components/ folder here
+// (e.g., PwaInstallBanner, ConfirmationModal, etc.),
+// changing 'export default' to 'const ComponentName ='
+
+const { useRef, useState, useImperativeHandle, forwardRef, useCallback, useLayoutEffect } = React;
+
+// --- FROM components/DrawingCanvas.tsx ---
+const DrawingCanvas = forwardRef(({ src, initialAnnotations, onSave, onCancel, onAiEnhance, isEnhancing }, ref) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
+  const imageCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
+  
+  const [transform, setTransform] = useState<Transform>({ scale: 1, offsetX: 0, offsetY: 0 });
+  const [imageAspectRatio, setImageAspectRatio] = useState<number | null>(null);
+
+  const [history, setHistory] = useState<HistoryState[]>([]);
+  const [texts, setTexts] = useState<TextObject[]>([]);
+  const [editingText, setEditingText] = useState<TextObject | null>(null);
+  const [draggingText, setDraggingText] = useState<{ id: number; startX: number; startY: number; pointerStartX: number; pointerStartY: number; } | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  const [wasCropped, setWasCropped] = useState(false);
+
+  const [mode, setMode] = useState<Mode>('navigate');
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [color, setColor] = useState(COLORS[0]);
+  const [lineWidth] = useState(5);
+  const [fontSize, setFontSize] = useState(24);
+  const textInputRef = useRef<HTMLTextAreaElement>(null);
+
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+  const [isFabMenuOpen, setIsFabMenuOpen] = useState(false);
+  const fabMenuRef = useRef<HTMLDivElement>(null);
+  const [fabPosition, setFabPosition] = useState<{ top: number | null }>({ top: null });
+  const [fabOffset, setFabOffset] = useState({ x: 0, y: 0 });
+  const fabDragRef = useRef<{ isDragging: boolean; startX: number; startY: number; startOffsetX: number; startOffsetY: number; didMove: boolean; } | null>(null);
+  const prevEditingTextId = useRef<number | null>(null);
+
+  const lastPanPoint = useRef<{ x: number; y: number } | null>(null);
+  const activePointers = useRef<Map<number, PointerEvent>>(new Map());
+  const lastPinchDistance = useRef<number | null>(null);
+
+  // --- Cropping State ---
+  const [cropRect, setCropRect] = useState<CropRect | null>(null);
+  const [activeCropHandle, setActiveCropHandle] = useState<CropHandle | null>(null);
+  const [hoveredCropHandle, setHoveredCropHandle] = useState<CropHandle | null>(null);
+  const lastDragPoint = useRef<{ x: number; y: number } | null>(null);
+
+  const getDrawingCanvasContext = useCallback(() => drawingCanvasRef.current?.getContext('2d'), []);
+
+  /**
+   * Gets pointer coordinates from a PointerEvent, which normalizes touch and mouse inputs.
+   * @param e The React PointerEvent.
+   * @returns The {x, y} coordinates of the pointer.
+   */
+  const getPointerCoords = (e: React.PointerEvent): { x: number; y: number } => {
+    return { x: e.clientX, y: e.clientY };
+  };
+
+  useEffect(() => {
+    // When the conditions for the FAB are no longer met, ensure its menu is closed.
+    if (!isKeyboardOpen && !editingText) {
+      setIsFabMenuOpen(false);
+    }
+  }, [isKeyboardOpen, editingText]);
+
+  useEffect(() => {
+    // Handles closing the FAB menu when clicking outside of it.
+    const handleClickOutside = (event: MouseEvent) => {
+        if (fabMenuRef.current && !fabMenuRef.current.contains(event.target as Node)) {
+            setIsFabMenuOpen(false);
+        }
+    };
+    if (isFabMenuOpen) {
+        document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+        document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isFabMenuOpen]);
+
+
+  const resetView = useCallback(() => {
+    const canvas = canvasRef.current;
+    const imageCanvas = imageCanvasRef.current;
+    const parent = canvasContainerRef.current;
+    if (!canvas || !imageCanvas || !parent) return;
+
+    const { clientWidth: parentWidth, clientHeight: parentHeight } = parent;
+    const { width: imgWidth, height: imgHeight } = imageCanvas;
+    
+    if (imgWidth === 0 || parentWidth === 0 || imgHeight === 0 || parentHeight === 0) return;
+
+    const scale = Math.min(parentWidth / imgWidth, parentHeight / imgHeight);
+    const offsetX = (parentWidth - imgWidth * scale) / 2;
+    const offsetY = (parentHeight - imgHeight * scale) / 2;
+    setTransform({ scale, offsetX, offsetY });
+  }, []);
+
+  const redrawVisibleCanvas = useCallback(() => {
+    if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+    animationFrameRef.current = requestAnimationFrame(() => {
+      const ctx = canvasRef.current?.getContext('2d');
+      const canvas = canvasRef.current;
+      const imageCanvas = imageCanvasRef.current;
+      const drawingCanvas = drawingCanvasRef.current;
+      if (!ctx || !canvas || !imageCanvas || !drawingCanvas) return;
+      
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(transform.offsetX, transform.offsetY);
+      ctx.scale(transform.scale, transform.scale);
+      ctx.drawImage(imageCanvas, 0, 0);
+      ctx.drawImage(drawingCanvas, 0, 0);
+      ctx.restore();
+      
+      if (mode === 'crop' && cropRect) {
+        const transformedRect = {
+          x: transform.offsetX + cropRect.x * transform.scale,
+          y: transform.offsetY + cropRect.y * transform.scale,
+          width: cropRect.width * transform.scale,
+          height: cropRect.height * transform.scale,
+        };
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+        ctx.fillRect(0, 0, canvas.width, transformedRect.y);
+        ctx.fillRect(0, transformedRect.y + transformedRect.height, canvas.width, canvas.height - (transformedRect.y + transformedRect.height));
+        ctx.fillRect(0, transformedRect.y, transformedRect.x, transformedRect.height);
+        ctx.fillRect(transformedRect.x + transformedRect.width, transformedRect.y, canvas.width - (transformedRect.x + transformedRect.width), transformedRect.height);
+        
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(transformedRect.x, transformedRect.y, transformedRect.width, transformedRect.height);
+        
+        const handleSize = 8;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        const handles = [
+            [transformedRect.x, transformedRect.y], [transformedRect.x + transformedRect.width, transformedRect.y],
+            [transformedRect.x, transformedRect.y + transformedRect.height], [transformedRect.x + transformedRect.width, transformedRect.y + transformedRect.height],
+            [transformedRect.x + transformedRect.width / 2, transformedRect.y], [transformedRect.x, transformedRect.y + transformedRect.height / 2],
+            [transformedRect.x + transformedRect.width, transformedRect.y + transformedRect.height / 2], [transformedRect.x + transformedRect.width / 2, transformedRect.y + transformedRect.height]
+        ];
+        handles.forEach(([x, y]) => {
+            ctx.fillRect(x - handleSize / 2, y - handleSize / 2, handleSize, handleSize);
+        });
+
+        ctx.restore();
+      }
+    });
+  }, [transform, mode, cropRect]);
+  
+  useEffect(() => {
+    redrawVisibleCanvas();
+  }, [redrawVisibleCanvas]);
+
+
+  useEffect(() => {
+    const visualViewport = window.visualViewport;
+    if (!visualViewport) return;
+
+    const handleViewportResize = () => {
+      const keyboardThreshold = 150;
+      const keyboardHeight = window.innerHeight - visualViewport.height;
+      setIsKeyboardOpen(keyboardHeight > keyboardThreshold);
+    };
+
+    visualViewport.addEventListener('resize', handleViewportResize);
+    handleViewportResize();
+
+    return () => visualViewport.removeEventListener('resize', handleViewportResize);
+  }, []);
+  
+  const textsRef = useRef(texts);
+  textsRef.current = texts;
+
+  const saveToHistory = useCallback(() => {
+    const drawingCanvas = drawingCanvasRef.current;
+    if (drawingCanvas) {
+      const drawingDataUrl = drawingCanvas.toDataURL();
+      const textsCopy = JSON.parse(JSON.stringify(textsRef.current));
+      setHistory(prev => [...prev, { drawingDataUrl, texts: textsCopy }]);
+    }
+  }, []);
+
+  const commitEditingText = useCallback(() => {
+    if (!editingText) return;
+    const trimmedValue = editingText.value.trim();
+    setTexts(currentTexts => {
+        if (!trimmedValue) {
+            return currentTexts.filter(t => t.id !== editingText.id);
+        }
+        const isExisting = currentTexts.some(t => t.id === editingText.id);
+        if (isExisting) {
+            return currentTexts.map(t => (t.id === editingText.id ? editingText : t));
+        }
+        return [...currentTexts, editingText];
+    });
+    setEditingText(null);
+  }, [editingText]);
+
+  useEffect(() => {
+    if(!editingText) {
+       saveToHistory();
+    }
+  }, [editingText, saveToHistory]);
+  
+  const handleUndo = () => {
+    if (history.length <= 1) return;
+    if (editingText) commitEditingText();
+
+    const newHistory = history.slice(0, -1);
+    const lastState = newHistory[newHistory.length - 1];
+    if (lastState) {
+      setTexts(lastState.texts);
+      setHistory(newHistory);
+    }
+  };
+  
+  useEffect(() => {
+    if (!src) return;
+    
+    setIsLoading(true);
+    imageCanvasRef.current = document.createElement('canvas');
+    drawingCanvasRef.current = document.createElement('canvas');
+    
+    const imageCtx = imageCanvasRef.current.getContext('2d');
+    if(!imageCtx) return;
+
+    const baseImage = new Image();
+    baseImage.crossOrigin = 'anonymous';
+    baseImage.src = src;
+    baseImage.onload = () => {
+      if (!imageCanvasRef.current || !drawingCanvasRef.current) return;
+      
+      const { width, height } = baseImage;
+      imageCanvasRef.current.width = width;
+      imageCanvasRef.current.height = height;
+      drawingCanvasRef.current.width = width;
+      drawingCanvasRef.current.height = height;
+      
+      imageCtx.drawImage(baseImage, 0, 0);
+
+      setImageAspectRatio(height > 0 ? width / height : 1);
+
+      const initialTexts = initialAnnotations?.texts || [];
+      const initialDrawingUrl = initialAnnotations?.drawingDataUrl || '';
+      
+      setTexts(initialTexts);
+      setHistory([{ drawingDataUrl: initialDrawingUrl, texts: initialTexts }]);
+      setIsLoading(false);
+    };
+    baseImage.onerror = () => {
+        console.error("Failed to load image source for canvas.");
+        setImageAspectRatio(16/9);
+        setIsLoading(false);
+    }
+    
+    return () => {
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+    };
+  }, [src]);
+
+  useEffect(() => {
+    if (isLoading) return;
+
+    const resizeAndReset = () => {
+        const canvas = canvasRef.current;
+        const parent = canvasContainerRef.current;
+        if (canvas && parent) {
+            canvas.width = parent.clientWidth;
+            canvas.height = parent.clientHeight;
+            resetView();
+        }
+    };
+    
+    const animationId = requestAnimationFrame(resizeAndReset);
+    window.addEventListener('resize', resizeAndReset);
+    
+    return () => {
+        cancelAnimationFrame(animationId);
+        window.removeEventListener('resize', resizeAndReset);
+    };
+  }, [isLoading, resetView]);
+
+  useEffect(() => {
+    const drawingCtx = getDrawingCanvasContext();
+    if (!drawingCtx || !drawingCanvasRef.current) return;
+
+    drawingCtx.clearRect(0, 0, drawingCanvasRef.current.width, drawingCanvasRef.current.height);
+    
+    const currentState = history[history.length - 1];
+    if (currentState && currentState.drawingDataUrl) {
+        const drawingImage = new Image();
+        drawingImage.src = currentState.drawingDataUrl;
+        drawingImage.onload = () => {
+            drawingCtx.drawImage(drawingImage, 0, 0);
+            redrawVisibleCanvas();
+        }
+        drawingImage.onerror = () => redrawVisibleCanvas();
+    } else {
+        redrawVisibleCanvas();
+    }
+  }, [history, getDrawingCanvasContext, redrawVisibleCanvas]);
+
+
+  const autoSizeTextArea = (element: HTMLTextAreaElement | null) => {
+    if (!element) return;
+    const style = window.getComputedStyle(element);
+    element.style.height = 'auto';
+    const scrollHeight = element.scrollHeight;
+    const lineHeight = parseFloat(style.lineHeight);
+    element.style.height = `${Math.max(scrollHeight, lineHeight)}px`;
+    const measurer = document.createElement('span');
+    measurer.style.position = 'absolute';
+    measurer.style.visibility = 'hidden';
+    measurer.style.whiteSpace = 'pre';
+    measurer.style.fontSize = style.fontSize;
+    measurer.style.fontFamily = style.fontFamily;
+    measurer.style.letterSpacing = style.letterSpacing;
+    document.body.appendChild(measurer);
+    const lines = element.value.split('\n');
+    const longestLine = lines.reduce((a, b) => a.length > b.length ? a : b, '');
+    measurer.textContent = longestLine || 'M';
+    const textWidth = measurer.offsetWidth;
+    document.body.removeChild(measurer);
+    const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    const newWidth = textWidth + padding + 4;
+    const maxWidth = parseFloat(style.maxWidth) || 400;
+    element.style.width = `${Math.min(newWidth, maxWidth)}px`;
+  };
+
+  useLayoutEffect(() => {
+    if (editingText) {
+      if (prevEditingTextId.current !== editingText.id) {
+        // This block runs exactly ONCE when a new text item is selected.
+        // This is the only place we should auto-position the FAB.
+        setFabOffset({ x: 0, y: 0 });
+
+        // Use requestAnimationFrame to ensure the textInputRef is valid and layout is stable.
+        requestAnimationFrame(() => {
+          if (textInputRef.current) {
+            const textBoxRect = textInputRef.current.getBoundingClientRect();
+            const fabHeight = 64; // The FAB is 4rem/16px = 64px
+            const margin = 16;
+            const viewportHeight = window.visualViewport?.height || window.innerHeight;
+      
+            let top;
+            // Prefer to position below the text box
+            if (textBoxRect.bottom + margin + fabHeight < viewportHeight) {
+              top = textBoxRect.bottom + margin;
+            } else { // Otherwise, position above
+              top = textBoxRect.top - margin - fabHeight;
+            }
+            
+            // Ensure it's not off-screen at the top
+            setFabPosition({ top: Math.max(margin, top) });
+          }
+        });
+      }
+
+      // This part runs on every keystroke/change, but contains no positioning logic.
+      if (textInputRef.current) {
+        textInputRef.current.focus();
+        autoSizeTextArea(textInputRef.current);
+      }
+  
+    } else {
+      setFabPosition({ top: null });
+    }
+    prevEditingTextId.current = editingText?.id ?? null;
+  }, [editingText]);
+  
+  useImperativeHandle(ref, () => ({
+    getCanvasState: () => {
+      const canvas = document.createElement('canvas');
+      const imageCanvas = imageCanvasRef.current;
+      const drawingCanvas = drawingCanvasRef.current;
+      if (!imageCanvas || !drawingCanvas) return { annotatedImageDataUrl: '', annotations: { drawingDataUrl: '', texts: [] } };
+      
+      canvas.width = imageCanvas.width;
+      canvas.height = imageCanvas.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return { annotatedImageDataUrl: '', annotations: { drawingDataUrl: '', texts: [] } };
+      
+      // Flatten layers: image, then drawings
+      ctx.drawImage(imageCanvas, 0, 0);
+      ctx.drawImage(drawingCanvas, 0, 0);
+      
+      // Get the final list of texts, including any being actively edited
+      let finalTexts = JSON.parse(JSON.stringify(textsRef.current));
+      if (editingText) {
+          const trimmedValue = editingText.value.trim();
+          const isExisting = finalTexts.some((t: TextObject) => t.id === editingText.id);
+          if (trimmedValue) {
+            if (isExisting) {
+              finalTexts = finalTexts.map((t: TextObject) => (t.id === editingText.id ? editingText : t));
+            } else {
+              finalTexts.push(editingText);
+            }
+          } else {
+            finalTexts = finalTexts.filter((t: TextObject) => t.id !== editingText.id);
+          }
+      }
+
+      // Draw texts on top for the final snapshot
+      finalTexts.forEach((text: TextObject) => {
+        ctx.fillStyle = text.color;
+        ctx.font = `${text.fontSize}px sans-serif`;
+        ctx.textBaseline = 'top';
+        text.value.split('\n').forEach((line, i) => {
+          ctx.fillText(line, text.x, text.y + i * text.fontSize * 1.2);
+        });
+      });
+      
+      const annotatedImageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      const drawingDataUrl = drawingCanvas.toDataURL('image/png');
+      const newBaseImageDataUrl = wasCropped ? imageCanvas.toDataURL('image/jpeg', 0.9) : undefined;
+  
+      return {
+        annotatedImageDataUrl,
+        annotations: { drawingDataUrl, texts: finalTexts },
+        newBaseImageDataUrl
+      };
+    },
+    hasAnnotations: () => {
+      const hasUncommittedText = editingText && editingText.value.trim().length > 0;
+      return history.length > 1 || textsRef.current.length > 0 || !!hasUncommittedText;
+    }
+  }), [history, texts, editingText, isLoading, wasCropped, initialAnnotations]);
+  
+
+  const getTransformedPoint = useCallback((clientX: number, clientY: number): {x: number, y: number} => {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    const canvasX = clientX - rect.left;
+    const canvasY = clientY - rect.top;
+    return {
+      x: (canvasX - transform.offsetX) / transform.scale,
+      y: (canvasY - transform.offsetY) / transform.scale
+    };
+  }, [transform]);
+
+  const findHitText = useCallback((x: number, y: number): TextObject | undefined => {
+    const tempCanvas = document.createElement('canvas');
+    const tempCtx = tempCanvas.getContext('2d');
+    if (!tempCtx) return undefined;
+    
+    // Check editing text first, as it might overlap with others.
+    const allTexts = editingText ? [editingText, ...texts.filter(t => t.id !== editingText.id)] : texts;
+
+    for (let i = allTexts.length - 1; i >= 0; i--) {
+      const text = allTexts[i];
+      if (!text.value) continue;
+
+      tempCtx.font = `${text.fontSize}px sans-serif`;
+      const lines = text.value.split('\n');
+      const metrics = lines.map(line => tempCtx.measureText(line));
+      const width = Math.max(...metrics.map(m => m.width));
+      const height = lines.length * text.fontSize * 1.2;
+      
+      const buffer = 10 / transform.scale;
+      if (x >= text.x - buffer && x <= text.x + width + buffer && y >= text.y - buffer && y <= text.y + height + buffer) {
+        return texts.find(t => t.id === text.id) || editingText;
+      }
+    }
+    return undefined;
+  }, [texts, transform.scale, editingText]);
+
+  const getHandleUnderPointer = useCallback((imagePoint: { x: number; y: number }): CropHandle | null => {
+    if (!cropRect) return null;
+    const handleSize = 24 / transform.scale;
+
+    const { x, y, width, height } = cropRect;
+    const handles: { name: CropHandle; x: number; y: number; }[] = [
+      { name: 'topLeft', x: x, y: y }, { name: 'topRight', x: x + width, y: y },
+      { name: 'bottomLeft', x: x, y: y + height }, { name: 'bottomRight', x: x + width, y: y + height },
+      { name: 'top', x: x + width / 2, y: y }, { name: 'bottom', x: x + width / 2, y: y + height },
+      { name: 'left', x: x, y: y + height / 2 }, { name: 'right', x: x, y: y + height / 2 },
+    ];
+    for (const handle of handles) {
+        if (Math.abs(imagePoint.x - handle.x) < handleSize / 2 && Math.abs(imagePoint.y - handle.y) < handleSize / 2) {
+            return handle.name;
+        }
+    }
+    if (imagePoint.x > x && imagePoint.x < x + width && imagePoint.y > y && imagePoint.y < y + height) {
+        return 'inside';
+    }
+    return null;
+  }, [cropRect, transform.scale]);
+
+  const getCropCursorStyle = (handle: CropHandle | null): string => {
+    if (!handle) return 'default';
+    switch (handle) {
+      case 'inside': return 'move';
+      case 'topLeft': case 'bottomRight': return 'nwse-resize';
+      case 'topRight': case 'bottomLeft': return 'nesw-resize';
+      case 'top': case 'bottom': return 'ns-resize';
+      case 'left': case 'right': return 'ew-resize';
+      default: return 'default';
+    }
+  };
+
+  const handleFabPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const targetElement = e.currentTarget as HTMLElement;
+    targetElement.setPointerCapture(e.pointerId);
+
+    fabDragRef.current = {
+        isDragging: true,
+        startX: e.clientX,
+        startY: e.clientY,
+        startOffsetX: fabOffset.x,
+        startOffsetY: fabOffset.y,
+        didMove: false,
+    };
+
+    const handleWindowPointerMove = (moveEvent: PointerEvent) => {
+        if (!fabDragRef.current || !fabDragRef.current.isDragging) return;
+
+        const dx = moveEvent.clientX - fabDragRef.current.startX;
+        const dy = moveEvent.clientY - fabDragRef.current.startY;
+
+        // Use a more generous threshold for mouse input
+        if (!fabDragRef.current.didMove && Math.hypot(dx, dy) > 8) {
+            fabDragRef.current.didMove = true;
+        }
+
+        if (fabDragRef.current.didMove) {
+            setFabOffset({
+                x: fabDragRef.current.startOffsetX + dx,
+                y: fabDragRef.current.startOffsetY + dy,
+            });
+        }
+    };
+
+    const handleWindowPointerUp = (upEvent: PointerEvent) => {
+        if (upEvent.pointerId !== e.pointerId) return;
+
+        targetElement.releasePointerCapture(e.pointerId);
+
+        if (fabDragRef.current && !fabDragRef.current.didMove) {
+            setIsFabMenuOpen(prev => !prev);
+        }
+        
+        fabDragRef.current = null;
+
+        window.removeEventListener('pointermove', handleWindowPointerMove);
+        window.removeEventListener('pointerup', handleWindowPointerUp);
+    };
+
+    window.addEventListener('pointermove', handleWindowPointerMove);
+    window.addEventListener('pointerup', handleWindowPointerUp);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    // Prevent main canvas events when interacting with the FAB or text editor.
+    if ((e.target as HTMLElement).id === 'annotation-text-editor' || (e.target as HTMLElement).closest('[data-fab-interactive]')) {
+        return;
+    }
+
+    e.preventDefault();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    activePointers.current.set(e.pointerId, e.nativeEvent);
+
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    
+    const { x: clientX, y: clientY } = getPointerCoords(e);
+    
+    if (mode === 'crop') {
+        const imagePoint = getTransformedPoint(clientX, clientY);
+        const handle = getHandleUnderPointer(imagePoint);
+        setActiveCropHandle(handle);
+        lastDragPoint.current = imagePoint;
+        return;
+    }
+
+    if (mode === 'navigate') {
+      if (activePointers.current.size === 2) {
+        const pointers = Array.from(activePointers.current.values());
+        const dx = pointers[0].clientX - pointers[1].clientX;
+        const dy = pointers[0].clientY - pointers[1].clientY;
+        lastPinchDistance.current = Math.sqrt(dx * dx + dy * dy);
+        lastPanPoint.current = null;
+      } else if (activePointers.current.size === 1) {
+        lastPanPoint.current = { x: clientX, y: clientY };
+      }
+    } else if (mode === 'draw') {
+      if (editingText) commitEditingText();
+      setIsDrawing(true);
+      const pos = getTransformedPoint(clientX, clientY);
+      const drawingCtx = getDrawingCanvasContext();
+      if (!drawingCtx) return;
+
+      drawingCtx.beginPath();
+      drawingCtx.moveTo(pos.x, pos.y);
+      drawingCtx.strokeStyle = color;
+      drawingCtx.lineWidth = lineWidth / transform.scale;
+      drawingCtx.lineCap = 'round';
+      drawingCtx.lineJoin = 'round';
+    } else if (mode === 'text') {
+        const pos = getTransformedPoint(clientX, clientY);
+        const hitText = findHitText(pos.x, pos.y);
+
+        if (editingText && (!hitText || hitText.id !== editingText.id)) {
+            commitEditingText();
+        }
+        
+        if (hitText) {
+            if (!editingText || editingText.id !== hitText.id) {
+                 setDraggingText({
+                    id: hitText.id,
+                    startX: hitText.x,
+                    startY: hitText.y,
+                    pointerStartX: clientX,
+                    pointerStartY: clientY,
+                });
+            }
+        } else {
+            setEditingText({
+                id: Date.now(),
+                x: pos.x,
+                y: pos.y,
+                value: '',
+                color: color,
+                fontSize: fontSize / transform.scale
+            });
+        }
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    e.preventDefault();
+
+    const { x: clientX, y: clientY } = getPointerCoords(e);
+
+    if (mode === 'crop') {
+        const imagePoint = getTransformedPoint(clientX, clientY);
+        if (!activeCropHandle) {
+          const handle = getHandleUnderPointer(imagePoint);
+          if (handle !== hoveredCropHandle) {
+            setHoveredCropHandle(handle);
+          }
+        }
+
+        if (activeCropHandle && cropRect && lastDragPoint.current) {
+            let newRect = { ...cropRect };
+            const dx = imagePoint.x - lastDragPoint.current.x;
+            const dy = imagePoint.y - lastDragPoint.current.y;
+            
+            switch (activeCropHandle) {
+              case 'topLeft':
+                newRect.x += dx; newRect.y += dy; newRect.width -= dx; newRect.height -= dy; break;
+              case 'topRight':
+                newRect.y += dy; newRect.width += dx; newRect.height -= dy; break;
+              case 'bottomLeft':
+                newRect.x += dx; newRect.width -= dx; newRect.height += dy; break;
+              case 'bottomRight':
+                newRect.width += dx; newRect.height += dy; break;
+              case 'top':
+                newRect.y += dy; newRect.height -= dy; break;
+              case 'bottom':
+                newRect.height += dy; break;
+              case 'left':
+                newRect.x += dx; newRect.width -= dx; break;
+              case 'right':
+                newRect.width += dx; break;
+              case 'inside':
+                newRect.x += dx; newRect.y += dy; break;
+            }
+            
+            const imageCanvas = imageCanvasRef.current!;
+            newRect.x = Math.max(0, newRect.x);
+            newRect.y = Math.max(0, newRect.y);
+            if (newRect.x + newRect.width > imageCanvas.width) { newRect.width = imageCanvas.width - newRect.x; }
+            if (newRect.y + newRect.height > imageCanvas.height) { newRect.height = imageCanvas.height - newRect.y; }
+            
+            if (newRect.width < MIN_CROP_SIZE) {
+                if (activeCropHandle.includes('left')) newRect.x = newRect.x + newRect.width - MIN_CROP_SIZE;
+                newRect.width = MIN_CROP_SIZE;
+            }
+            if (newRect.height < MIN_CROP_SIZE) {
+                if (activeCropHandle.includes('top')) newRect.y = newRect.y + newRect.height - MIN_CROP_SIZE;
+                newRect.height = MIN_CROP_SIZE;
+            }
+            
+            setCropRect(newRect);
+            lastDragPoint.current = imagePoint;
+        }
+        return;
+    }
+
+    if (!activePointers.current.has(e.pointerId)) return;
+    activePointers.current.set(e.pointerId, e.nativeEvent);
+    
+    if (draggingText) {
+        const dx = clientX - draggingText.pointerStartX;
+        const dy = clientY - draggingText.pointerStartY;
+        const newX = draggingText.startX + (dx / transform.scale);
+        const newY = draggingText.startY + (dy / transform.scale);
+        setTexts(currentTexts =>
+            currentTexts.map(t =>
+                t.id === draggingText.id ? { ...t, x: newX, y: newY } : t
+            )
+        );
+        return;
+    }
+
+    if (mode === 'navigate') {
+      if (activePointers.current.size === 2 && lastPinchDistance.current) {
+        const pointers = Array.from(activePointers.current.values());
+        const p1 = { x: pointers[0].clientX, y: pointers[0].clientY };
+        const p2 = { x: pointers[1].clientX, y: pointers[1].clientY };
+        const newDist = Math.sqrt(Math.pow(p2.x - p1.x, 2) + Math.pow(p2.y - p1.y, 2));
+        const scaleFactor = newDist / lastPinchDistance.current;
+        const midPoint = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        const newScale = Math.max(0.1, Math.min(transform.scale * scaleFactor, 10));
+        const newOffsetX = midPoint.x - (midPoint.x - transform.offsetX) * (newScale / transform.scale);
+        const newOffsetY = midPoint.y - (midPoint.y - transform.offsetY) * (newScale / transform.scale);
+        setTransform({ scale: newScale, offsetX: newOffsetX, offsetY: newOffsetY });
+        lastPinchDistance.current = newDist;
+      } else if (activePointers.current.size === 1 && lastPanPoint.current) {
+        const dx = clientX - lastPanPoint.current.x;
+        const dy = clientY - lastPanPoint.current.y;
+        setTransform(prev => ({ ...prev, offsetX: prev.offsetX + dx, offsetY: prev.offsetY + dy }));
+        lastPanPoint.current = { x: clientX, y: clientY };
+      }
+    } else if (mode === 'draw' && isDrawing) {
+      const pos = getTransformedPoint(clientX, clientY);
+      const drawingCtx = getDrawingCanvasContext();
+      if (!drawingCtx) return;
+      drawingCtx.lineTo(pos.x, pos.y);
+      drawingCtx.stroke();
+      redrawVisibleCanvas();
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent) => {
+    e.preventDefault();
+
+    if (mode === 'crop') {
+        setActiveCropHandle(null);
+        lastDragPoint.current = null;
+        setHoveredCropHandle(null);
+    }
+
+    if (draggingText) {
+        const { x: clientX, y: clientY } = getPointerCoords(e);
+        const DRAG_THRESHOLD = 10;
+        const dx = clientX - draggingText.pointerStartX;
+        const dy = clientY - draggingText.pointerStartY;
+        const distance = Math.hypot(dx, dy);
+
+        if (distance < DRAG_THRESHOLD) {
+            const clickedText = texts.find(t => t.id === draggingText.id);
+            if (clickedText) {
+                // Move the text from the main array into the editing state
+                setTexts(currentTexts => currentTexts.filter(t => t.id !== clickedText.id));
+                setEditingText(clickedText);
+                setFontSize(Math.round(clickedText.fontSize * transform.scale));
+                setColor(clickedText.color);
+            }
+        } else {
+            saveToHistory();
+        }
+        setDraggingText(null);
+    }
+
+    activePointers.current.delete(e.pointerId);
+    if (isDrawing) {
+      setIsDrawing(false);
+      getDrawingCanvasContext()?.closePath();
+      saveToHistory();
+    }
+    lastPanPoint.current = null;
+    lastPinchDistance.current = null;
+    if (activePointers.current.size === 1) {
+        const lastPointer = Array.from(activePointers.current.values())[0];
+        lastPanPoint.current = { x: lastPointer.clientX, y: lastPointer.clientY };
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const scaleFactor = e.deltaY > 0 ? 0.9 : 1.1;
+    const newScale = Math.max(0.1, Math.min(transform.scale * scaleFactor, 10));
+    const mouseX = e.clientX;
+    const mouseY = e.clientY;
+    const newOffsetX = mouseX - (mouseX - transform.offsetX) * (newScale / transform.scale);
+    const newOffsetY = mouseY - (mouseY - transform.offsetY) * (newScale / transform.scale);
+    setTransform({ scale: newScale, offsetX: newOffsetX, offsetY: newOffsetY });
+  };
+  
+  const handleZoom = (direction: 'in' | 'out') => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const scaleFactor = direction === 'in' ? 1.2 : 1 / 1.2;
+    const newScale = Math.max(0.1, Math.min(transform.scale * scaleFactor, 10));
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+    const newOffsetX = centerX - (centerX - transform.offsetX) * (newScale / transform.scale);
+    const newOffsetY = centerY - (centerY - transform.offsetY) * (newScale / transform.scale);
+    setTransform({ scale: newScale, offsetX: newOffsetX, offsetY: newOffsetY });
+  };
+  
+  const handleColorChange = (newColor: string) => {
+    setColor(newColor);
+    if (editingText) {
+      const updatedText = { ...editingText, color: newColor };
+      setEditingText(updatedText);
+    }
+  };
+  
+  const handleFontSizeChange = (newSize: number) => {
+    setFontSize(newSize);
+    if (editingText) {
+      const updatedText = { ...editingText, fontSize: newSize / transform.scale };
+      setEditingText(updatedText);
+    }
+  };
+
+  const handleTextBlur = (e: React.FocusEvent<HTMLTextAreaElement>) => {
+    // Use a timeout to allow the next element to receive focus before we check.
+    // This is more reliable than e.relatedTarget for complex interactions like sliders.
+    setTimeout(() => {
+      const activeElement = document.activeElement;
+      if (fabMenuRef.current && fabMenuRef.current.contains(activeElement)) {
+        // If focus has moved to an element within our FAB menu, do not commit.
+        return;
+      }
+      commitEditingText();
+    }, 0);
+  };
+
+  const handleEnterCropMode = () => {
+    commitEditingText();
+    const imageCanvas = imageCanvasRef.current;
+    if (!imageCanvas) return;
+    setMode('crop');
+    const width = imageCanvas.width * 0.8;
+    const height = imageCanvas.height * 0.8;
+    const x = (imageCanvas.width - width) / 2;
+    const y = (imageCanvas.height - height) / 2;
+    setCropRect({ x, y, width, height });
+  };
+
+  const handleConfirmCrop = () => {
+    if (!cropRect || !imageCanvasRef.current) return;
+    
+    const newImageCanvas = document.createElement('canvas');
+    newImageCanvas.width = Math.round(cropRect.width);
+    newImageCanvas.height = Math.round(cropRect.height);
+    const newImageCtx = newImageCanvas.getContext('2d')!;
+    newImageCtx.drawImage(
+      imageCanvasRef.current,
+      cropRect.x, cropRect.y, cropRect.width, cropRect.height,
+      0, 0, newImageCanvas.width, newImageCanvas.height
+    );
+
+    imageCanvasRef.current = newImageCanvas;
+    
+    const newDrawingCanvas = document.createElement('canvas');
+    newDrawingCanvas.width = newImageCanvas.width;
+    newDrawingCanvas.height = newImageCanvas.height;
+    drawingCanvasRef.current = newDrawingCanvas;
+
+    setTexts([]);
+    const emptyDrawingUrl = newDrawingCanvas.toDataURL();
+    setHistory([{ drawingDataUrl: emptyDrawingUrl, texts: [] }]);
+    setWasCropped(true);
+    
+    setCropRect(null);
+    setMode('navigate');
+    
+    setIsLoading(true);
+    setImageAspectRatio(newImageCanvas.height > 0 ? newImageCanvas.width / newImageCanvas.height : 1);
+    setTimeout(() => setIsLoading(false), 0);
+  };
+  
+  const handleCancelCrop = () => {
+    setCropRect(null);
+    setMode('navigate');
+  };
+
+  const ToolButton: React.FC<{
+    label: string;
+    isActive?: boolean;
+    onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+    children: React.ReactNode;
+    disabled?: boolean;
+    className?: string;
+  }> = ({ label, isActive, onClick, children, disabled, className = '' }) => (
+    <button
+      onPointerDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      disabled={disabled}
+      className={`p-2 rounded-lg transition-colors ${
+        isActive ? 'bg-brand-action text-white' : 'bg-brand-accent text-brand-light hover:bg-brand-light hover:text-brand-primary'
+      } disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      aria-label={label}
+      title={label}
+    >
+      {children}
+    </button>
+  );
+  
+  const getCursor = () => {
+    if (fabDragRef.current?.isDragging) return 'grabbing';
+    if (mode === 'crop') return getCropCursorStyle(activeCropHandle || hoveredCropHandle);
+    if (mode === 'navigate') return activePointers.current.size > 0 ? 'grabbing' : 'grab';
+    if (mode === 'draw') return 'crosshair';
+    if (mode === 'text') return 'text';
+    return 'default';
+  };
+  
+  type Mode = 'navigate' | 'draw' | 'text' | 'crop';
+  type Transform = { scale: number; offsetX: number; offsetY: number };
+  type HistoryState = { drawingDataUrl: string; texts: TextObject[]; };
+  type CropRect = { x: number, y: number, width: number, height: number };
+  type CropHandle = 'topLeft' | 'top' | 'topRight' | 'left' | 'right' | 'bottomLeft' | 'bottom' | 'bottomRight' | 'inside';
+
+  const COLORS = ['#FF3B30', '#FF9500', '#FFCC00', '#34C759', '#007AFF', '#5856D6', '#FFFFFF', '#000000'];
+  const MIN_CROP_SIZE = 20; // Minimum crop dimension in image pixels
+
+// --- Helper Components for Text Tools ---
+
+const ColorPicker: React.FC<{
+  selectedColor: string;
+  onColorChange: (color: string) => void;
+  isFabMode?: boolean;
+}> = ({ selectedColor, onColorChange, isFabMode = false }) => (
+  <div className={`flex items-center gap-2 ${isFabMode ? 'flex-wrap justify-center' : ''}`}>
+    {COLORS.map(c => (
+      <button
+        key={c}
+        onClick={() => onColorChange(c)}
+        onPointerDown={e => e.preventDefault()}
+        className={`w-10 h-10 rounded-full border-2 ring-1 ring-offset-2 ring-offset-brand-secondary transition-transform duration-200 ${
+          selectedColor === c ? 'ring-white scale-110' : 'ring-transparent'
+        }`}
+        style={{ backgroundColor: c }}
+        aria-label={`Select color ${c}`}
+        title={`Select color ${c}`}
+      />
+    ))}
+  </div>
+);
+
+const FontSizeSlider: React.FC<{
+  size: number;
+  onSizeChange: (size: number) => void;
+}> = ({ size, onSizeChange }) => (
+  <div className="flex items-center gap-2">
+    <span className="text-brand-light text-xs font-sans">Size</span>
+    <input 
+        type="range" 
+        min="16" max="128" step="4" 
+        value={size}
+        onChange={(e) => onSizeChange(Number(e.target.value))}
+        onPointerDown={e => e.preventDefault()}
+        className="w-20 md:w-32 h-2 bg-brand-primary rounded-lg appearance-none cursor-pointer"
+        title={`Font size: ${size}px`}
+    />
+  </div>
+);
+  const showFab = (isKeyboardOpen || !!editingText) && mode === 'text';
+
+  return (
+    <div className="flex flex-col w-full h-full bg-brand-primary">
+      <div 
+        className="flex-grow relative overflow-hidden p-2 flex items-center justify-center"
+        onWheel={handleWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onPointerLeave={handlePointerUp}
+      >
+        <div
+          ref={canvasContainerRef}
+          className="relative w-auto h-auto touch-none"
+          style={{
+            aspectRatio: imageAspectRatio ? `${imageAspectRatio}` : '1 / 1',
+            width: 'auto',
+            height: 'auto',
+            maxWidth: '100%',
+            maxHeight: '100%',
+            visibility: imageAspectRatio ? 'visible' : 'hidden',
+            cursor: getCursor()
+          }}
+        >
+          <canvas ref={canvasRef} className="w-full h-full" />
+          
+          <div 
+            className="absolute top-0 left-0 w-full h-full pointer-events-none"
+            style={{
+                transform: `translate(${transform.offsetX}px, ${transform.offsetY}px) scale(${transform.scale})`,
+                transformOrigin: 'top left',
+            }}
+          >
+            {texts.map(text => (
+              <div
+                key={text.id}
+                className="absolute whitespace-pre"
+                style={{
+                    left: text.x,
+                    top: text.y,
+                    color: text.color,
+                    fontSize: text.fontSize,
+                    fontFamily: 'sans-serif',
+                    lineHeight: 1.2,
+                    pointerEvents: 'auto',
+                    cursor: (mode === 'text' && !editingText) ? 'move' : 'default'
+                }}
+              >
+                  {text.value}
+              </div>
+            ))}
+          </div>
+
+          {editingText && mode === 'text' && (
+              <textarea
+                  id="annotation-text-editor"
+                  ref={textInputRef}
+                  value={editingText.value}
+                  onInput={(e) => autoSizeTextArea(e.currentTarget)}
+                  onChange={e => setEditingText(t => t ? { ...t, value: e.target.value } : null)}
+                  onBlur={handleTextBlur}
+                  style={{
+                    position: 'absolute',
+                    top: `${transform.offsetY + editingText.y * transform.scale}px`,
+                    left: `${transform.offsetX + editingText.x * transform.scale}px`,
+                    transform: `translateY(-${fontSize * 0.1}px)`,
+                    transformOrigin: 'top left',
+                    border: '2px dashed rgba(255, 255, 255, 0.7)',
+                    borderRadius: '4px',
+                    background: 'rgba(0,0,0,0.6)',
+                    color: editingText.color,
+                    fontSize: `${fontSize}px`,
+                    fontFamily: 'sans-serif',
+                    lineHeight: 1.2,
+                    padding: '4px',
+                    margin: 0,
+                    maxWidth: '400px',
+                    resize: 'none',
+                    overflow: 'hidden',
+                    outline: 'none',
+                  }}
+              />
+          )}
+        </div>
+      </div>
+      
+      {/* --- Floating Action Button and Menu --- */}
+      {showFab && (
+        <div
+          ref={fabMenuRef}
+          data-fab-interactive="true"
+          className="fixed z-30"
+          style={{
+            right: 'calc(1rem + env(safe-area-inset-right))',
+            ...(fabPosition.top !== null
+              ? { top: `${fabPosition.top}px` }
+              // Fallback position if auto-calculation hasn't happened yet
+              : { bottom: 'calc(1rem + env(safe-area-inset-bottom))' }),
+            // Hide the FAB until its position is calculated to avoid a jump from the corner
+            opacity: editingText && fabPosition.top === null ? 0 : 1,
+            transform: `translate(${fabOffset.x}px, ${fabOffset.y}px)`,
+            transition: fabDragRef.current?.isDragging ? 'none' : 'opacity 0.2s ease-out'
+          }}
+        >
+          {isFabMenuOpen && (
+            <div className="absolute bottom-full right-0 mb-4 p-4 bg-brand-accent rounded-lg shadow-xl space-y-4 w-64 origin-bottom-right animate-scale-up">
+                <ColorPicker selectedColor={color} onColorChange={handleColorChange} isFabMode />
+                <FontSizeSlider size={fontSize} onSizeChange={handleFontSizeChange} />
+                <div className="pt-3 mt-2 border-t border-brand-primary/50 flex justify-end">
+                  <button
+                    onClick={() => commitEditingText()}
+                    onPointerDown={e => e.preventDefault()}
+                    className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-500 transition-colors"
+                    aria-label="Confirm text changes"
+                  >
+                    <CheckCircleIcon className="w-5 h-5" />
+                    <span>Confirm</span>
+                  </button>
+                </div>
+            </div>
+          )}
+          <button
+            onPointerDown={handleFabPointerDown}
+            className="w-16 h-16 bg-brand-action text-white rounded-full flex items-center justify-center shadow-lg transition-transform hover:scale-110 active:scale-100 touch-none"
+            aria-label="Open text formatting options"
+            aria-haspopup="true"
+            aria-expanded={isFabMenuOpen}
+          >
+            <PaletteIcon className="w-8 h-8" />
+          </button>
+        </div>
+      )}
+
+      {/* --- Main Toolbar --- */}
+      <div
+        className={`w-full flex-wrap items-center justify-center gap-2 bg-brand-secondary p-2 shadow-lg z-20 ${
+          showFab ? 'hidden' : 'relative flex-shrink-0 flex'
+        }`}
+        style={{
+            paddingBottom: `calc(0.5rem + env(safe-area-inset-bottom))`
+        }}
+      >
+        {mode === 'crop' ? (
+          <>
+            <ToolButton label="Cancel Crop" onClick={handleCancelCrop} className="!bg-brand-light !text-brand-primary hover:!bg-gray-300">
+                <XIcon className="w-5 h-5" />
+            </ToolButton>
+            <div className="flex-grow text-center text-brand-light font-semibold">Adjust Crop</div>
+            <ToolButton label="Confirm Crop" onClick={handleConfirmCrop} className="!bg-green-600 hover:!bg-green-500 !text-white">
+                <CheckCircleIcon className="w-5 h-5" />
+            </ToolButton>
+          </>
+        ) : (
+          <>
+            <ToolButton label="Navigate" isActive={mode === 'navigate'} onClick={() => { setMode('navigate'); if (editingText) commitEditingText(); }}>
+              <HandIcon className="w-5 h-5" />
+            </ToolButton>
+            <ToolButton label="Draw" isActive={mode === 'draw'} onClick={() => { setMode('draw'); if (editingText) commitEditingText(); }}>
+              <PencilIcon className="w-5 h-5" />
+            </ToolButton>
+            <ToolButton label="Text" isActive={mode === 'text'} onClick={() => setMode('text')}>
+              <TypeIcon className="w-5 h-5" />
+            </ToolButton>
+            <ToolButton label="Crop" onClick={handleEnterCropMode}>
+              <CropIcon className="w-5 h-5" />
+            </ToolButton>
+            
+            {(mode === 'draw' || mode === 'text') && (
+              <>
+                <div className="w-px h-8 bg-brand-accent/50" />
+                <ColorPicker selectedColor={color} onColorChange={handleColorChange} />
+              </>
+            )}
+
+            {mode === 'text' && (
+              <>
+                <div className="w-px h-8 bg-brand-accent/50" />
+                <FontSizeSlider size={fontSize} onSizeChange={handleFontSizeChange} />
+              </>
+            )}
+
+            <div className="w-px h-8 bg-brand-accent/50" />
+
+            <ToolButton label="Undo" onClick={handleUndo} disabled={history.length <= 1}>
+              <UndoIcon className="w-5 h-5" />
+            </ToolButton>
+            <ToolButton label={isEnhancing ? 'Enhancing...' : 'AI Enhance'} onClick={onAiEnhance} disabled={isEnhancing || isLoading} className="bg-purple-600 hover:bg-purple-500 text-white disabled:bg-purple-600/50">
+              <SparklesIcon className="w-5 h-5" />
+            </ToolButton>
+
+            <ToolButton label="Zoom In" onClick={() => handleZoom('in')}>
+              <ZoomInIcon className="w-5 h-5" />
+            </ToolButton>
+            <ToolButton label="Zoom Out" onClick={() => handleZoom('out')}>
+              <ZoomOutIcon className="w-5 h-5" />
+            </ToolButton>
+            <ToolButton label="Reset View" onClick={resetView}>
+              <ResetViewIcon className="w-5 h-5" />
+            </ToolButton>
+            
+            <div className="flex items-center gap-2 pl-2 border-l border-brand-accent/50">
+                <ToolButton label="Cancel Changes" onClick={onCancel} className="!bg-brand-light !text-brand-primary hover:!bg-gray-300">
+                    <XIcon className="w-5 h-5" />
+                </ToolButton>
+                <ToolButton label="Save Annotations" onClick={onSave} className="!bg-green-600 hover:!bg-green-500 !text-white">
+                    <CheckCircleIcon className="w-5 h-5" />
+                </ToolButton>
+            </div>
+          </>
+        )}
+      </div>
+      <style>{`
+          @keyframes scale-up {
+              from {
+                  opacity: 0;
+                  transform: scale(0.9);
+              }
+              to {
+                  opacity: 1;
+                  transform: scale(1);
+              }
+          }
+          .animate-scale-up {
+              animation: scale-up 0.15s ease-out forwards;
+          }
+      `}</style>
+    </div>
+  );
+});
+
+// --- FROM components/PwaInstallBanner.tsx ---
+const PwaInstallBanner: React.FC = () => {
+  const [isVisible, setIsVisible] = useState(false);
+  const [platform, setPlatform] = useState<Platform>('desktop');
+
+  useEffect(() => {
+    const dismissed = localStorage.getItem(PWA_INSTALL_BANNER_DISMISSED);
+    const isInStandaloneMode = window.matchMedia('(display-mode: standalone)').matches;
+
+    if (dismissed || isInStandaloneMode) {
+      return;
+    }
+
+    const userAgent = navigator.userAgent;
+    if (/iPad|iPhone|iPod/.test(userAgent)) {
+      setPlatform('ios');
+    } else if (/Android/.test(userAgent)) {
+      setPlatform('android');
+    } else {
+      setPlatform('desktop');
+    }
+    
+    const timer = setTimeout(() => {
+      setIsVisible(true);
+    }, 2000);
+    return () => clearTimeout(timer);
+
+  }, []);
+
+  const handleDismiss = () => {
+    localStorage.setItem(PWA_INSTALL_BANNER_DISMISSED, 'true');
+    setIsVisible(false);
+  };
+
+  if (!isVisible) {
+    return null;
+  }
+  
+  let bannerContent;
+  type Platform = 'ios' | 'android' | 'desktop';
+  const PWA_INSTALL_BANNER_DISMISSED = 'pwa-install-banner-dismissed';
+
+
+  if (platform === 'ios') {
+      bannerContent = (
+          <div className="flex items-center gap-3">
+              <div className="flex-shrink-0">
+                  <AddToHomeScreenIcon className="w-10 h-10" />
+              </div>
+              <div className="text-sm md:text-base leading-tight">
+                  <span className="font-semibold block">Install for a full-screen experience!</span>
+                  <span>
+                      Tap the <ShareIcon className="w-4 h-4 inline-block align-middle mx-1" /> 
+                      button, then scroll down and tap 'Add to Home Screen'.
+                  </span>
+              </div>
+          </div>
+      );
+  } else {
+      const instructions = {
+          android: {
+              Icon: MoreVerticalIcon,
+              text: "Tap the Menu button",
+              details: "then 'Install App'."
+          },
+          desktop: {
+              Icon: InstallDesktopIcon,
+              text: "Click the Install icon",
+              details: "in your browser's address bar."
+          }
+      };
+      const { Icon, text, details } = instructions[platform as 'android' | 'desktop'];
+
+      bannerContent = (
+          <div className="flex items-center gap-4">
+              <Icon className="w-8 h-8 flex-shrink-0" />
+              <div className="text-sm md:text-base">
+                  <span className="font-semibold block">Install for the best experience!</span>
+                  <span>{text} <span className="hidden sm:inline">{details}</span></span>
+              </div>
+          </div>
+      );
+  }
+
+  return (
+    <div 
+        className="fixed bottom-0 left-0 right-0 bg-brand-accent px-3 pt-3 z-50 flex items-center justify-between text-brand-text shadow-lg animate-slide-up"
+        style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
+    >
+      {bannerContent}
+      <button 
+        onClick={handleDismiss} 
+        className="p-2 ml-2 rounded-full hover:bg-brand-light focus:outline-none focus:ring-2 focus:ring-white"
+        aria-label="Dismiss install instruction"
+      >
+        <XIcon className="w-5 h-5" />
+      </button>
+      <style>{`
+        @keyframes slide-up {
+          from { transform: translateY(100%); }
+          to { transform: translateY(0); }
+        }
+        .animate-slide-up {
+          animation: slide-up 0.5s ease-out forwards;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+// ... and so on for all other components ...
+// --- FROM components/ConfirmationModal.tsx ---
+const ConfirmationModal: React.FC<ConfirmationModalProps> = ({ 
+  isOpen, 
+  onClose, 
+  onConfirm, 
+  title, 
+  message, 
+  confirmButtonText = 'Delete', 
+  confirmButtonClass = 'bg-red-600 hover:bg-red-700 focus:ring-red-500' 
+}) => {
+  if (!isOpen) {
+    return null;
+  }
+
+  return (
+    <div 
+      className="fixed inset-0 bg-brand-primary bg-opacity-75 z-50 flex items-center justify-center p-4"
+      onClick={onClose}
+      aria-modal="true"
+      role="dialog"
+    >
+      <div 
+        className="bg-brand-secondary rounded-lg shadow-xl w-full max-w-md p-6 space-y-4 relative"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button 
+          onClick={onClose} 
+          className="absolute top-3 right-3 p-1 text-brand-light hover:text-white"
+          aria-label="Close"
+        >
+            <XIcon className="w-6 h-6" />
+        </button>
+        <h2 className="text-2xl font-bold text-brand-text">{title}</h2>
+        <div className="text-brand-light">{message}</div>
+        <div className="flex justify-end gap-4 pt-4 border-t border-brand-accent">
+          <button 
+            onClick={onClose} 
+            className="bg-brand-light text-brand-primary px-6 py-2 rounded-md hover:bg-gray-300 transition-colors"
+          >
+            Cancel
+          </button>
+          <button 
+            onClick={onConfirm} 
+            className={`text-white px-6 py-2 rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-brand-secondary ${confirmButtonClass}`}
+          >
+            {confirmButtonText}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+// --- FROM components/Notification.tsx ---
+const Notification: React.FC<NotificationProps> = ({ message, type, onClose }) => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      onClose();
+    }, 5000); // Auto-dismiss after 5 seconds
+
+    return () => clearTimeout(timer);
+  }, [onClose]);
+
+  const baseClasses = "fixed z-[100] flex items-start p-4 rounded-lg shadow-2xl w-full max-w-sm animate-fade-in-down";
+  
+  const typeStyles = {
+    success: {
+      container: "bg-brand-secondary border-l-4 border-green-500",
+      icon: "text-green-500",
+      text: "text-brand-text",
+      close: "text-brand-light hover:text-white"
+    },
+    error: {
+      container: "bg-brand-secondary border-l-4 border-red-500",
+      icon: "text-red-500",
+      text: "text-brand-text",
+      close: "text-brand-light hover:text-white"
+    },
+  };
+
+  const styles = typeStyles[type];
+  const Icon = type === 'success' ? CheckCircleIcon : ExclamationCircleIcon;
+
+  return (
+    <>
+      <div 
+        className={`${baseClasses} ${styles.container}`} 
+        style={{ 
+          top: 'calc(1rem + env(safe-area-inset-top))', 
+          right: 'calc(1rem + env(safe-area-inset-right))' 
+        }}
+        role="alert"
+      >
+        <div className="flex-shrink-0">
+          <Icon className={`w-6 h-6 ${styles.icon}`} />
+        </div>
+        <div className={`ml-3 w-0 flex-1 pt-0.5 ${styles.text}`}>
+          <p className="text-sm font-medium">{message}</p>
+        </div>
+        <div className="ml-4 flex-shrink-0 flex">
+            <button onClick={onClose} className={`p-1 rounded-full transition-colors ${styles.close}`} aria-label="Close">
+              <XIcon className="w-5 h-5" />
+            </button>
+        </div>
+      </div>
+      <style>{`
+        @keyframes fade-in-down {
+          from {
+            opacity: 0;
+            transform: translate3d(0, -20%, 0);
+          }
+          to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+          }
+        }
+        .animate-fade-in-down {
+          animation: fade-in-down 0.5s ease-out forwards;
+        }
+      `}</style>
+    </>
+  );
+};
+
+// --- FROM components/EditProjectModal.tsx ---
+const EditProjectModal: React.FC<EditProjectModalProps> = ({ isOpen, onClose, onSave, currentName }) => {
+  const [name, setName] = useState(currentName);
+
+  useEffect(() => {
+    if (isOpen) {
+      setName(currentName); // Reset name when modal opens or project changes
+    }
+  }, [isOpen, currentName]);
+  
+  if (!isOpen) {
+    return null;
+  }
+
+  const handleSave = () => {
+    if (name.trim() && name.trim() !== currentName) {
+      onSave(name.trim());
+    } else {
+      onClose(); // Close if name is unchanged or empty
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      handleSave();
+    }
+  };
+
+  return (
+    <div 
+      className="fixed inset-0 bg-brand-primary bg-opacity-75 z-50 flex items-center justify-center p-4"
+      onClick={onClose}
+      aria-modal="true"
+      role="dialog"
+    >
+      <div 
+        className="bg-brand-secondary rounded-lg shadow-xl w-full max-w-md p-6 space-y-4 relative"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button 
+          onClick={onClose} 
+          className="absolute top-3 right-3 p-1 text-brand-light hover:text-white"
+          aria-label="Close"
+        >
+            <XIcon className="w-6 h-6" />
+        </button>
+        <h2 className="text-2xl font-bold text-brand-text">Edit Log Album Name</h2>
+        <div>
+          <label htmlFor="editProjectName" className="block text-sm font-medium text-brand-light mb-1">
+            Log Album Name
+          </label>
+          <input
+            id="editProjectName"
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className="w-full bg-brand-primary border border-brand-accent rounded-md p-2 text-brand-text focus:ring-2 focus:ring-brand-action focus:outline-none text-base"
+            placeholder="e.g., Weekly Site Inspection"
+            autoFocus
+            onFocus={(e) => e.target.select()}
+          />
+        </div>
+        <div className="flex justify-end gap-4 pt-2">
+          <button 
+            onClick={onClose} 
+            className="bg-brand-light text-brand-primary px-6 py-2 rounded-md hover:bg-gray-300 transition-colors"
+          >
+            Cancel
+          </button>
+          <button 
+            onClick={handleSave} 
+            disabled={!name.trim() || name.trim() === currentName}
+            className="bg-brand-action text-white px-6 py-2 rounded-md hover:bg-sky-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Save Changes
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+// --- FROM components/ImageSourceModal.tsx ---
+const ImageSourceModal: React.FC<ImageSourceModalProps> = ({ isOpen, onClose, onTakePhoto, onSelectFromGallery }) => {
+  if (!isOpen) {
+    return null;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 bg-brand-primary bg-opacity-75 z-50 flex items-center justify-center p-4"
+      onClick={onClose}
+      aria-modal="true"
+      role="dialog"
+    >
+      <div
+        className="bg-brand-secondary rounded-lg shadow-xl w-full max-w-sm p-6 space-y-6 relative"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          onClick={onClose}
+          className="absolute top-3 right-3 p-1 text-brand-light hover:text-white"
+          aria-label="Close"
+        >
+          <XIcon className="w-6 h-6" />
+        </button>
+        <h2 className="text-2xl font-bold text-brand-text text-center">Add Image</h2>
+        <div className="grid grid-cols-1 gap-4">
+          <button
+            onClick={onTakePhoto}
+            className="flex flex-col items-center justify-center gap-3 p-6 bg-brand-accent hover:bg-brand-light hover:text-brand-primary rounded-lg transition-colors"
+          >
+            <CameraIcon className="w-12 h-12" />
+            <span className="font-semibold">Take Photo</span>
+          </button>
+          <button
+            onClick={onSelectFromGallery}
+            className="flex flex-col items-center justify-center gap-3 p-6 bg-brand-accent hover:bg-brand-light hover:text-brand-primary rounded-lg transition-colors"
+          >
+            <UploadIcon className="w-12 h-12" />
+            <span className="font-semibold">Choose from Gallery</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+// --- FROM components/OrientationLock.tsx ---
+const OrientationLock: React.FC = () => {
+  const [isLandscape, setIsLandscape] = useState(
+    () => window.matchMedia?.("(orientation: landscape)").matches ?? false
+  );
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') {
+      return;
+    }
+
+    const landscapeMediaQuery = window.matchMedia("(orientation: landscape)");
+
+    const handleOrientationChange = (e: MediaQueryListEvent) => {
+      setIsLandscape(e.matches);
+    };
+
+    landscapeMediaQuery.addEventListener('change', handleOrientationChange);
+
+    return () => {
+      landscapeMediaQuery.removeEventListener('change', handleOrientationChange);
+    };
+  }, []);
+
+  if (!isLandscape) {
+    return null;
+  }
+
+  return (
+    <div className="fixed inset-0 bg-brand-primary z-[100] flex flex-col items-center justify-center text-center p-4">
+      <RotateDeviceIcon className="w-24 h-24 text-brand-light mb-8 opacity-75 animate-pulse" />
+      <h2 className="text-2xl font-bold text-brand-text">Please Rotate Your Device</h2>
+      <p className="text-brand-light mt-2 max-w-xs">
+        This application is designed for the best experience in portrait mode.
+      </p>
+    </div>
+  );
+};
+// --- FROM components/LogList.tsx ---
+const LogList: React.FC<LogListProps> = ({ logs, onEdit, onDelete, sortOrder, onSortOrderChange, onAddNew }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const filteredLogs = useMemo(() => {
+    if (!searchTerm) {
+      return logs;
+    }
+    return logs
+      .filter(log =>
+        log.description.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+  }, [logs, searchTerm]);
+
+  const toggleSortOrder = () => {
+    onSortOrderChange(sortOrder === 'newest' ? 'oldest' : 'newest');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-brand-secondary p-4 rounded-lg shadow-md">
+        <div className="relative w-full md:flex-1">
+          <SearchIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-brand-light pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Search descriptions..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full bg-brand-primary border border-brand-accent rounded-lg py-2.5 pl-11 pr-4 text-brand-text focus:ring-2 focus:ring-brand-action focus:outline-none text-base"
+          />
+        </div>
+        <div className="flex w-full shrink-0 md:w-auto gap-2">
+          <button
+            onClick={toggleSortOrder}
+            className="flex-1 flex items-center gap-2 bg-brand-accent text-brand-text px-4 py-2.5 rounded-lg hover:bg-brand-light hover:text-brand-primary transition-colors justify-center"
+          >
+            {sortOrder === 'newest' ? <SortDescendingIcon className="w-5 h-5" /> : <SortAscendingIcon className="w-5 h-5" />}
+            <span className="font-medium">{sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}</span>
+          </button>
+          <button
+            onClick={onAddNew}
+            className="flex-shrink-0 bg-brand-action text-white p-2.5 rounded-lg hover:bg-blue-400 transition-colors flex items-center justify-center"
+            aria-label="Add New Log"
+          >
+            <PlusIcon className="w-6 h-6" />
+          </button>
+        </div>
+      </div>
+
+      {filteredLogs.length > 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {filteredLogs.map(log => (
+            <LogCard key={log.id} log={log} onEdit={onEdit} onDelete={onDelete} />
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-16 px-6 bg-brand-secondary rounded-lg">
+          <h2 className="text-2xl font-semibold text-brand-text">
+            {logs.length > 0 ? 'No Logs Found' : 'No Logs Yet'}
+          </h2>
+          <p className="text-brand-light mt-2">
+            {logs.length > 0 ? 'Try a different search term.' : 'Click the "+" button above to create your first log.'}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+};
+// --- FROM components/LogCard.tsx ---
+const LogCard: React.FC<LogCardProps> = ({ log, onEdit, onDelete }) => {
+  const coverImage = log.images.length > 0 ? log.images[log.images.length - 1] : null;
+  const displayImageUrl = coverImage?.annotatedDataUrl || coverImage?.originalDataUrl;
+  const additionalImagesCount = log.images.length > 1 ? log.images.length - 1 : 0;
+
+  const handleDownload = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!displayImageUrl) return;
+    const link = document.createElement('a');
+    link.href = displayImageUrl;
+    link.download = `snaplog-${log.timestamp}.jpg`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleDelete = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onDelete(log.id);
+  };
+
+  return (
+    <div 
+      onClick={() => onEdit(log)}
+      className="bg-brand-secondary rounded-lg overflow-hidden shadow-lg flex flex-col transition-all duration-300 hover:shadow-xl hover:ring-2 hover:ring-brand-action cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-action"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onEdit(log); } }}
+      aria-label={`View details for log: ${log.description.substring(0, 30)}...`}
+    >
+      <div className="relative">
+        {displayImageUrl ? (
+          <img src={displayImageUrl} alt="Log visual" className="w-full h-48 object-cover" />
+        ) : (
+          <div className="w-full h-48 bg-brand-primary flex items-center justify-center">
+            <ImageIcon className="w-16 h-16 text-brand-accent" />
+          </div>
+        )}
+        {additionalImagesCount > 0 && (
+          <div className="absolute top-2 right-2 bg-brand-primary bg-opacity-80 text-brand-text text-xs font-bold px-2 py-1 rounded-full">
+            +{additionalImagesCount}
+          </div>
+        )}
+      </div>
+      <div className="p-4 flex flex-col flex-grow">
+        <p className="text-xs text-brand-light mb-2">
+          {new Date(log.timestamp).toLocaleString()}
+        </p>
+        <p className="text-brand-text mb-4 flex-grow text-sm leading-relaxed">{log.description.substring(0, 100)}{log.description.length > 100 && '...'}</p>
+        
+        <div className="mt-auto flex justify-end gap-1 pt-2 border-t border-brand-accent/50">
+          {displayImageUrl && (
+            <button onClick={handleDownload} className="p-2 text-brand-light rounded-full hover:bg-brand-accent hover:text-brand-action transition-colors" aria-label="Download Image">
+              <DownloadIcon className="w-5 h-5" />
+            </button>
+          )}
+          <button onClick={handleDelete} className="p-2 text-brand-light rounded-full hover:bg-brand-accent hover:text-red-500 transition-colors" aria-label={`Delete log: ${log.description.substring(0, 30)}...`}>
+            <TrashIcon className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+// --- FROM components/LogEditor.tsx ---
+const LogEditor: React.FC<LogEditorProps> = ({ log, onSave, onCancel }) => {
+  const [description, setDescription] = useState('');
+  const [images, setImages] = useState<LogImage[]>([]);
+  const [isImageSourceModalOpen, setIsImageSourceModalOpen] = useState(false);
+  const [editingImage, setEditingImage] = useState<LogImage | null>(null);
+  const [imageToDelete, setImageToDelete] = useState<LogImage | null>(null);
+  const [newImageToCaption, setNewImageToCaption] = useState<Omit<LogImage, 'caption' | 'annotations'> | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (log) {
+      setDescription(log.description);
+      setImages(log.images || []);
+    } else {
+      setDescription('');
+      setImages([]);
+    }
+  }, [log]);
+
+  const handleSave = () => {
+    const finalLog: Log = {
+      id: log?.id || '', // id will be empty for new logs
+      timestamp: log?.timestamp || Date.now(),
+      description: description.trim(),
+      images: images,
+    };
+    onSave(finalLog);
+  };
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]; // Process one file at a time for a better UX with the caption modal
+    if (!file) return;
+
+    try {
+        const originalDataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = e => resolve(e.target?.result as string);
+            reader.onerror = e => reject(e);
+            reader.readAsDataURL(file);
+        });
+        
+        const resizedDataUrl = await resizeImage(originalDataUrl, 1280);
+        
+        setNewImageToCaption({
+            id: `img-${Date.now()}-${Math.random()}`,
+            originalDataUrl: resizedDataUrl,
+            annotatedDataUrl: resizedDataUrl,
+        });
+
+    } catch (error) {
+        console.error("Error processing image:", error);
+        alert("Could not process image. Please try a different one.");
+    } finally {
+        if(event.target) event.target.value = '';
+    }
+  };
+  
+  const handleOKCaption = (caption: string) => {
+    if (!newImageToCaption) return;
+    const finalImage: LogImage = {
+        ...newImageToCaption,
+        caption: caption.trim() || undefined, // Store empty caption as undefined
+    };
+    setImages(prev => [...prev, finalImage]);
+    setNewImageToCaption(null);
+  };
+  
+  const handleCancelCaption = () => {
+    setNewImageToCaption(null); // Discard the image
+  };
+
+
+  const openFileInput = (capture: boolean) => {
+    const input = fileInputRef.current;
+    if (input) {
+      if (capture) {
+        input.setAttribute('capture', 'environment');
+      } else {
+        input.removeAttribute('capture');
+      }
+      input.click();
+    }
+    setIsImageSourceModalOpen(false);
+  };
+  
+  const handleEditImageSave = (result: {
+    canvasState: CanvasState, 
+    newBaseImageSrc?: string,
+    caption: string
+  }) => {
+    if (!editingImage) return;
+
+    const { canvasState, newBaseImageSrc, caption } = result;
+
+    setImages(prev => prev.map(img => {
+      if (img.id === editingImage.id) {
+        return {
+          ...img,
+          annotatedDataUrl: canvasState.annotatedImageDataUrl,
+          annotations: canvasState.annotations,
+          originalDataUrl: newBaseImageSrc || img.originalDataUrl, // Update original if cropped/enhanced
+          caption: caption.trim() || undefined,
+        };
+      }
+      return img;
+    }));
+    setEditingImage(null);
+  };
+  
+  const handleConfirmDeleteImage = () => {
+    if (imageToDelete) {
+      setImages(prev => prev.filter(img => img.id !== imageToDelete.id));
+      setImageToDelete(null);
+    }
+  };
+
+
+  return (
+    <>
+      <div className="bg-brand-secondary p-4 md:p-6 rounded-lg shadow-lg space-y-6 animate-fade-in">
+        <div>
+          <label htmlFor="description" className="block text-sm font-medium text-brand-light mb-1">
+            Log Description
+          </label>
+          <textarea
+            id="description"
+            rows={5}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="w-full bg-brand-primary border border-brand-accent rounded-md p-3 text-brand-text focus:ring-2 focus:ring-brand-action focus:outline-none text-base"
+            placeholder="Describe the observation, issue, or progress..."
+          />
+        </div>
+
+        <div>
+          <h3 className="text-sm font-medium text-brand-light mb-2">Photos ({images.length})</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            {images.map(image => (
+              <div key={image.id} className="relative group aspect-square">
+                <img 
+                  src={image.annotatedDataUrl || image.originalDataUrl} 
+                  alt={image.caption || 'Log image'}
+                  className="w-full h-full object-cover rounded-md" 
+                />
+                <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-60 transition-all duration-300 flex items-center justify-center rounded-md">
+                    <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                            onClick={() => setEditingImage(image)}
+                            className="p-2 bg-white/20 text-white rounded-full hover:bg-white/40"
+                            aria-label="Edit Image"
+                        >
+                            <PencilIcon className="w-5 h-5" />
+                        </button>
+                        <button
+                            onClick={() => setImageToDelete(image)}
+                            className="p-2 bg-white/20 text-white rounded-full hover:bg-red-500/80"
+                            aria-label="Delete Image"
+                        >
+                            <TrashIcon className="w-5 h-5" />
+                        </button>
+                    </div>
+                </div>
+                {image.caption && (
+                  <div className="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/80 to-transparent rounded-b-md">
+                    <p className="text-white text-xs truncate">{image.caption}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+            <button
+              onClick={() => setIsImageSourceModalOpen(true)}
+              className="flex flex-col items-center justify-center bg-brand-primary border-2 border-dashed border-brand-accent rounded-md hover:border-brand-action hover:text-brand-action text-brand-light transition-colors aspect-square"
+            >
+              <PlusIcon className="w-8 h-8" />
+              <span className="text-sm mt-1">Add Photo</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-4 pt-4 border-t border-brand-accent">
+          <button
+            onClick={onCancel}
+            className="bg-brand-light text-brand-primary px-6 py-2 rounded-md hover:bg-gray-300 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={!description.trim()}
+            className="bg-green-600 text-white px-6 py-2 rounded-md hover:bg-green-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Save
+          </button>
+        </div>
+      </div>
+
+      <input
+        type="file"
+        ref={fileInputRef}
+        className="hidden"
+        onChange={handleFileChange}
+        accept="image/*"
+        aria-hidden="true"
+      />
+
+      <ImageSourceModal
+        isOpen={isImageSourceModalOpen}
+        onClose={() => setIsImageSourceModalOpen(false)}
+        onTakePhoto={() => openFileInput(true)}
+        onSelectFromGallery={() => openFileInput(false)}
+      />
+
+      <CaptionEditorModal
+        isOpen={!!newImageToCaption}
+        onCancel={handleCancelCaption}
+        onOK={handleOKCaption}
+      />
+
+      {editingImage && (
+        <DrawingEditorModal
+          displaySrc={editingImage.originalDataUrl}
+          annotations={editingImage.annotations}
+          initialCaption={editingImage.caption}
+          onClose={() => setEditingImage(null)}
+          onSave={handleEditImageSave}
+        />
+      )}
+      
+      <ConfirmationModal
+        isOpen={!!imageToDelete}
+        onClose={() => setImageToDelete(null)}
+        onConfirm={handleConfirmDeleteImage}
+        title="Delete Photo"
+        message="Are you sure you want to delete this photo from the log? This action cannot be undone."
+      />
+      <style>{`
+        @keyframes fade-in {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+          animation: fade-in 0.3s ease-out forwards;
+        }
+      `}</style>
+    </>
+  );
+};
+// --- FROM components/CaptionEditorModal.tsx ---
+const CaptionEditorModal: React.FC<CaptionEditorModalProps> = ({ isOpen, onCancel, onOK }) => {
+  const [caption, setCaption] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setCaption(''); // Reset caption each time the modal opens for a new photo
+    }
+  }, [isOpen]);
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const handleOK = () => {
+    onOK(caption);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    // Allow Shift+Enter for newlines, but save on Enter alone.
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleOK();
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 bg-brand-primary bg-opacity-75 z-50 flex items-center justify-center p-4"
+      onClick={onCancel}
+      aria-modal="true"
+      role="dialog"
+    >
+      <div
+        className="bg-brand-secondary rounded-lg shadow-xl w-full max-w-md p-6 space-y-4 relative"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          onClick={onCancel}
+          className="absolute top-3 right-3 p-1 text-brand-light hover:text-white"
+          aria-label="Close"
+        >
+          <XIcon className="w-6 h-6" />
+        </button>
+        <h2 className="text-2xl font-bold text-brand-text">Add Photo Caption</h2>
+        <div>
+          <label htmlFor="caption-input" className="sr-only">
+            Caption
+          </label>
+          <textarea
+            id="caption-input"
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className="w-full bg-brand-primary border border-brand-accent rounded-md p-2 text-brand-text focus:ring-2 focus:ring-brand-action focus:outline-none text-base"
+            placeholder="Add an optional caption..."
+            rows={4}
+            autoFocus
+          />
+        </div>
+        <div className="flex justify-end gap-4 pt-2">
+          <button
+            onClick={onCancel}
+            className="bg-brand-light text-brand-primary px-6 py-2 rounded-md hover:bg-gray-300 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleOK}
+            className="bg-brand-action text-white px-6 py-2 rounded-md hover:bg-sky-400 transition-colors"
+          >
+            OK
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+// --- FROM components/NewProjectModal.tsx ---
+const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClose, onCreate }) => {
+  const [name, setName] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setName(''); // Reset name when modal opens
+    }
+  }, [isOpen]);
+  
+  if (!isOpen) {
+    return null;
+  }
+
+  const handleCreate = () => {
+    if (name.trim()) {
+      onCreate(name.trim());
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      handleCreate();
+    }
+  };
+
+  return (
+    <div 
+      className="fixed inset-0 bg-brand-primary bg-opacity-75 z-50 flex items-center justify-center p-4"
+      onClick={onClose}
+      aria-modal="true"
+      role="dialog"
+    >
+      <div 
+        className="bg-brand-secondary rounded-lg shadow-xl w-full max-w-md p-6 space-y-4 relative"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button 
+          onClick={onClose} 
+          className="absolute top-3 right-3 p-1 text-brand-light hover:text-white"
+          aria-label="Close"
+        >
+            <XIcon className="w-6 h-6" />
+        </button>
+        <h2 className="text-2xl font-bold text-brand-text">Create New Log Album</h2>
+        <div>
+          <label htmlFor="projectName" className="block text-sm font-medium text-brand-light mb-1">
+            Log Album Name
+          </label>
+          <input
+            id="projectName"
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className="w-full bg-brand-primary border border-brand-accent rounded-md p-2 text-brand-text focus:ring-2 focus:ring-brand-action focus:outline-none text-base"
+            placeholder="e.g., Weekly Site Inspection"
+            autoFocus
+          />
+        </div>
+        <div className="flex justify-end gap-4 pt-2">
+          <button 
+            onClick={onClose} 
+            className="bg-brand-light text-brand-primary px-6 py-2 rounded-md hover:bg-gray-300 transition-colors"
+          >
+            Cancel
+          </button>
+          <button 
+            onClick={handleCreate} 
+            disabled={!name.trim()}
+            className="bg-brand-action text-white px-6 py-2 rounded-md hover:bg-sky-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Create Log Album
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+// --- FROM components/HomePage.tsx ---
+const HomePage: React.FC<HomePageProps> = ({ projects, onSelectProject, onCreateProject, onDeleteProject, onImportProject, onUpdateProjectName }) => {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
+  const [projectToEdit, setProjectToEdit] = useState<Project | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [exportingProjectId, setExportingProjectId] = useState<string | null>(null);
+  const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setOpenMenuId(null);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleConfirmCreate = (name: string) => {
+    onCreateProject(name);
+    setIsModalOpen(false);
+  };
+  
+  const handleDeleteClick = (project: Project) => {
+    setOpenMenuId(null);
+    setProjectToDelete(project);
+  };
+
+  const handleConfirmDelete = () => {
+    if (projectToDelete) {
+      onDeleteProject(projectToDelete.id);
+      setProjectToDelete(null);
+    }
+  };
+  
+  const handleCancelDelete = () => {
+    setProjectToDelete(null);
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+  
+  const handleSaveProjectName = (newName: string) => {
+    if (projectToEdit) {
+      onUpdateProjectName(projectToEdit.id, newName);
+    }
+    setProjectToEdit(null);
+  };
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+    try {
+      const importedData = await importProjectFromExcel(file);
+      onImportProject(importedData);
+      setNotification({ message: 'Log Album imported successfully!', type: 'success' });
+    } catch (error) {
+      console.error("Failed to import project:", error);
+      const message = error instanceof Error ? error.message : String(error);
+      setNotification({ message: `Import failed: ${message}`, type: 'error' });
+    } finally {
+      setIsImporting(false);
+      if (event.target) event.target.value = '';
+    }
+  };
+
+  const handleExportClick = async (project: Project) => {
+    setOpenMenuId(null);
+    if (project.logs.length === 0) {
+      setNotification({ message: "This log album has no logs to export.", type: 'error' });
+      return;
+    }
+    setExportingProjectId(project.id);
+    try {
+      await exportProjectToExcel(project);
+      setNotification({ message: `Successfully exported "${project.name}". Your download has started.`, type: 'success' });
+    } catch(err) {
+      console.error("Export failed", err);
+      setNotification({ message: "An error occurred during export. Please try again.", type: 'error' });
+    } finally {
+      setExportingProjectId(null);
+    }
+  };
+
+  const toggleMenu = (e: React.MouseEvent, projectId: string) => {
+    e.stopPropagation();
+    setOpenMenuId(prevId => (prevId === projectId ? null : projectId));
+  };
+
+
+  return (
+    <>
+      {notification && (
+        <Notification
+          message={notification.message}
+          type={notification.type}
+          onClose={() => setNotification(null)}
+        />
+      )}
+      <NewProjectModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onCreate={handleConfirmCreate}
+      />
+
+      <EditProjectModal
+        isOpen={!!projectToEdit}
+        onClose={() => setProjectToEdit(null)}
+        onSave={handleSaveProjectName}
+        currentName={projectToEdit?.name || ''}
+      />
+      
+      <ConfirmationModal
+        isOpen={!!projectToDelete}
+        onClose={handleCancelDelete}
+        onConfirm={handleConfirmDelete}
+        title="Delete Log Album"
+        message={
+          <p>
+            Are you sure you want to delete the log album{' '}
+            <strong className="text-brand-text">{projectToDelete?.name}</strong>? 
+            <br />
+            All of its logs will be permanently removed. This action cannot be undone.
+          </p>
+        }
+      />
+
+      <div className="space-y-8">
+        <div className="flex flex-col sm:flex-row gap-4 justify-between items-center">
+          <h2 className="text-3xl font-bold text-brand-text">Log Albums</h2>
+          <div className="flex gap-4">
+            <input
+              type="file"
+              ref={fileInputRef}
+              className="hidden"
+              onChange={handleFileChange}
+              accept=".xlsx, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              aria-hidden="true"
+            />
+            <button
+              onClick={handleImportClick}
+              disabled={isImporting}
+              className="flex items-center gap-2 bg-brand-accent text-brand-text px-4 py-2 rounded-lg hover:bg-brand-light hover:text-brand-primary transition-colors disabled:opacity-50 disabled:cursor-wait"
+            >
+              <DocumentAddIcon className="w-5 h-5" />
+              <span>{isImporting ? 'Importing...' : 'Import'}</span>
+            </button>
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="flex items-center gap-2 bg-brand-action text-white px-4 py-2 rounded-lg hover:bg-blue-400 transition-colors"
+            >
+              <PlusIcon className="w-5 h-5" />
+              <span>New</span>
+            </button>
+          </div>
+        </div>
+
+        {projects.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {projects.map(project => (
+              <div
+                key={project.id}
+                onClick={() => onSelectProject(project.id)}
+                className="bg-brand-secondary rounded-xl shadow-lg flex flex-col group cursor-pointer transition-all duration-300 hover:shadow-2xl hover:border-brand-action border-2 border-transparent"
+              >
+                  <div className="p-5 flex-grow">
+                      <div className="flex justify-between items-start">
+                          <FolderIcon className="w-10 h-10 text-brand-action mb-4" />
+                          <div className="relative">
+                              <button 
+                                  onClick={(e) => toggleMenu(e, project.id)} 
+                                  className="p-2 text-brand-light rounded-full hover:bg-brand-accent transition-colors"
+                                  aria-label={`Actions for project ${project.name}`}
+                              >
+                                  <MoreVerticalIcon className="w-5 h-5"/>
+                              </button>
+                              {openMenuId === project.id && (
+                                <div ref={menuRef} className="absolute right-0 mt-2 w-48 bg-brand-accent rounded-md shadow-lg z-20 py-1">
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); setProjectToEdit(project); setOpenMenuId(null); }}
+                                    className="w-full text-left flex items-center gap-3 px-4 py-2 text-sm text-brand-text hover:bg-brand-light hover:text-brand-primary"
+                                  >
+                                    <PencilIcon className="w-4 h-4" />
+                                    <span>Edit Name</span>
+                                  </button>
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); handleExportClick(project); }}
+                                    disabled={exportingProjectId === project.id}
+                                    className="w-full text-left flex items-center gap-3 px-4 py-2 text-sm text-brand-text hover:bg-brand-light hover:text-brand-primary disabled:opacity-50"
+                                  >
+                                    <DocumentDownloadIcon className="w-4 h-4" />
+                                    <span>{exportingProjectId === project.id ? 'Exporting...' : 'Export to Excel'}</span>
+                                  </button>
+                                  <button 
+                                    onClick={(e) => { e.stopPropagation(); handleDeleteClick(project); }}
+                                    className="w-full text-left flex items-center gap-3 px-4 py-2 text-sm text-red-400 hover:bg-red-500 hover:text-white"
+                                  >
+                                    <TrashIcon className="w-4 h-4" />
+                                    <span>Delete Log Album</span>
+                                  </button>
+                                </div>
+                              )}
+                          </div>
+                      </div>
+                      <h3 className="text-xl font-bold text-brand-text mb-2 truncate group-hover:text-brand-action">{project.name}</h3>
+                      <p className="text-sm text-brand-light">
+                          {project.logs.length} {project.logs.length === 1 ? 'log' : 'logs'}
+                      </p>
+                  </div>
+                  <div className="bg-brand-accent/50 px-5 py-3 rounded-b-xl mt-auto">
+                    <p className="text-xs text-brand-light">
+                        Created: {new Date(project.createdAt).toLocaleDateString()}
+                    </p>
+                  </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-20 px-6 bg-brand-secondary rounded-lg">
+            <h2 className="text-2xl font-semibold text-brand-text">No Log Albums Found</h2>
+            <p className="text-brand-light mt-2">
+              Click the "+ New" button to get started.
+            </p>
+          </div>
+        )}
+      </div>
+    </>
+  );
+};
+// --- FROM components/ProjectPage.tsx ---
+const ProjectPage: React.FC<ProjectPageProps> = ({ project, onBack, logActions }) => {
+  const [currentView, setCurrentView] = useState<'list' | 'editor'>('list');
+  const [editingLog, setEditingLog] = useState<Log | null>(null);
+  const [logToDelete, setLogToDelete] = useState<Log | null>(null);
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>(getInitialSortOrder);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SORT_PREFERENCE_KEY, sortOrder);
+    } catch (error) {
+      console.error("Could not save sort preference to localStorage:", error);
+    }
+  }, [sortOrder]);
+  
+  const sortedLogs = [...project.logs];
+  if (sortOrder === 'newest') {
+    sortedLogs.sort((a, b) => b.timestamp - a.timestamp);
+  } else {
+    sortedLogs.sort((a, b) => a.timestamp - b.timestamp);
+  }
+
+  const handleAddNew = () => {
+    setEditingLog(null);
+    setCurrentView('editor');
+  };
+
+  const handleEdit = (log: Log) => {
+    setEditingLog(log);
+    setCurrentView('editor');
+  };
+
+  const handleSave = (log: Log) => {
+    if (log.id) {
+      logActions.update(log);
+    } else {
+      const { id, timestamp, ...newLogData } = log;
+      logActions.add(newLogData);
+    }
+    setCurrentView('list');
+    setEditingLog(null);
+  };
+
+  const handleCancel = useCallback(() => {
+    setCurrentView('list');
+    setEditingLog(null);
+  }, []);
+
+  const handleDeleteRequest = (id: string) => {
+    const log = project.logs.find(l => l.id === id);
+    if (log) {
+      setLogToDelete(log);
+    }
+  };
+
+  const handleConfirmDelete = () => {
+    if (logToDelete) {
+      logActions.delete(logToDelete.id);
+      setLogToDelete(null);
+    }
+  };
+
+  const handleCancelDelete = () => {
+    setLogToDelete(null);
+  };
+    const SORT_PREFERENCE_KEY = 'snaplog-sort-preference';
+    const getInitialSortOrder = (): 'newest' | 'oldest' => {
+        try {
+            const storedPreference = localStorage.getItem(SORT_PREFERENCE_KEY);
+            if (storedPreference === 'oldest' || storedPreference === 'newest') {
+            return storedPreference;
+            }
+        } catch (error) {
+            console.error("Could not read sort preference from localStorage:", error);
+        }
+        return 'newest'; // Default to newest first
+    };
+
+
+  const isEditingOrCreating = currentView === 'editor';
+  const backButtonAction = isEditingOrCreating ? handleCancel : onBack;
+
+  return (
+    <div className="space-y-6">
+        <ConfirmationModal
+          isOpen={!!logToDelete}
+          onClose={handleCancelDelete}
+          onConfirm={handleConfirmDelete}
+          title="Delete Log"
+          message={
+            <p>
+              Are you sure you want to delete this log?
+              <br />
+              <span className="text-xs italic text-brand-light block mt-2 truncate">
+                "{logToDelete?.description}"
+              </span>
+              <br />
+              This action cannot be undone.
+            </p>
+          }
+        />
+
+        <div className="flex justify-between items-center">
+            <div className="flex-1 flex justify-start">
+                <button 
+                    onClick={backButtonAction} 
+                    className={`flex items-center text-brand-light hover:text-brand-action transition-colors font-semibold bg-brand-secondary rounded-lg ${
+                        isEditingOrCreating ? 'p-2' : 'gap-2 p-2 pr-4'
+                    }`}
+                    aria-label={isEditingOrCreating ? 'Back to logs' : 'Home'}
+                >
+                  {isEditingOrCreating ? (
+                      <ArrowLeftIcon className="w-6 h-6" />
+                  ) : (
+                    <>
+                      <HomeIcon className="w-6 h-6" />
+                      <span>Home</span>
+                    </>
+                  )}
+                </button>
+            </div>
+            <h2 className="text-2xl font-bold text-brand-text text-center truncate mx-4">{project.name}</h2>
+            <div className="flex-1"></div>
+        </div>
+        {currentView === 'list' ? (
+            <LogList 
+              logs={sortedLogs} 
+              onEdit={handleEdit} 
+              onDelete={handleDeleteRequest} 
+              sortOrder={sortOrder}
+              onSortOrderChange={setSortOrder}
+              onAddNew={handleAddNew}
+            />
+        ) : (
+            <LogEditor
+                log={editingLog}
+                onSave={handleSave}
+                onCancel={handleCancel}
+            />
+        )}
+    </div>
+  );
+};
+// --- FROM components/DrawingEditorModal.tsx ---
+const DrawingEditorModal: React.FC<DrawingEditorModalProps> = ({ displaySrc, annotations, initialCaption, onClose, onSave }) => {
+  const canvasRef = useRef<CanvasRef>(null);
+  const [currentImageSrc, setCurrentImageSrc] = useState(displaySrc);
+  const [currentAnnotations, setCurrentAnnotations] = useState(annotations);
+  const [caption, setCaption] = useState(initialCaption || '');
+  const [isEnhancing, setIsEnhancing] = useState(false);
+  const [didEnhance, setDidEnhance] = useState(false);
+
+  useEffect(() => {
+    setCurrentImageSrc(displaySrc);
+    setCurrentAnnotations(annotations);
+    setCaption(initialCaption || '');
+  }, [displaySrc, annotations, initialCaption]);
+
+  const handleSave = () => {
+    if (canvasRef.current) {
+      const { annotatedImageDataUrl, annotations, newBaseImageDataUrl } = canvasRef.current.getCanvasState();
+      const canvasState = { annotatedImageDataUrl, annotations };
+      
+      onSave({
+        canvasState,
+        // If an enhancement occurred, the new base image is the one in our state.
+        // Otherwise, it's the new base image from a crop, if one happened.
+        newBaseImageSrc: didEnhance ? currentImageSrc : newBaseImageDataUrl,
+        caption,
+      });
+    }
+  };
+
+  const handleAiEnhance = async () => {
+    if (!canvasRef.current) return;
+
+    if (canvasRef.current.hasAnnotations()) {
+        const confirmed = window.confirm(
+            "AI enhancement will merge your current annotations into the image, making them uneditable. Do you want to continue?"
+        );
+        if (!confirmed) {
+            return;
+        }
+    }
+    
+    setIsEnhancing(true);
+    try {
+        const canvasState = canvasRef.current.getCanvasState();
+        const imageToEnhance = canvasState.annotatedImageDataUrl;
+        const enhancedSrc = await enhanceImage(imageToEnhance); 
+        
+        setCurrentImageSrc(enhancedSrc);
+        setCurrentAnnotations(undefined); // Annotations are now baked in
+        setDidEnhance(true); // Flag that enhancement happened
+    } catch (err) {
+        const message = err instanceof Error ? err.message : "An unknown error occurred.";
+        alert(`Image enhancement failed: ${message}`);
+    } finally {
+        setIsEnhancing(false);
+    }
+  };
+
+  return (
+    <div 
+      className="fixed inset-0 bg-brand-primary bg-opacity-95 z-50 flex flex-col"
+      style={{
+        paddingTop: 'env(safe-area-inset-top)',
+        paddingRight: 'env(safe-area-inset-right)',
+        paddingLeft: 'env(safe-area-inset-left)'
+      }}
+      aria-modal="true"
+      role="dialog"
+    >
+      <main className="flex-1 flex flex-col overflow-hidden relative">
+        {isEnhancing && (
+            <div className="absolute inset-0 bg-brand-primary bg-opacity-75 flex flex-col items-center justify-center z-30 rounded-lg pointer-events-none">
+                <div className="w-16 h-16 border-4 border-t-brand-action border-brand-accent rounded-full animate-spin"></div>
+                <p className="mt-4 text-brand-text text-lg">AI is enhancing your image...</p>
+            </div>
+        )}
+        <DrawingCanvas 
+            key={`${currentImageSrc}-${currentAnnotations ? 'annotated' : 'clean'}`}
+            ref={canvasRef} 
+            src={currentImageSrc} 
+            initialAnnotations={currentAnnotations}
+            onSave={handleSave}
+            onCancel={onClose}
+            onAiEnhance={handleAiEnhance}
+            isEnhancing={isEnhancing}
+        />
+      </main>
+      <div className="flex-shrink-0 bg-brand-secondary p-2 z-20 border-t border-brand-accent">
+        <label htmlFor="photo-caption" className="sr-only">Photo Caption</label>
+        <input
+            id="photo-caption"
+            type="text"
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            className="w-full bg-brand-primary border border-brand-accent rounded-md p-2 text-brand-text focus:ring-2 focus:ring-brand-action focus:outline-none text-base"
+            placeholder="Add an optional caption for this photo..."
+        />
+      </div>
+    </div>
+  );
+};
+
+
+
+// === FROM App.tsx ===
+const App: React.FC = () => {
+  const { 
+    projects,
+    activeProject,
+    isLoading,
+    selectProject,
+    createProject, 
+    deleteProject, 
+    addLog, 
+    updateLog, 
+    deleteLog,
+    importProject,
+    updateProjectName
+  } = useProjects();
+
+  const logActions = {
+    add: (logData: Omit<Log, 'id' | 'timestamp'>) => addLog(activeProject!.id, logData),
+    update: (log: Log) => updateLog(activeProject!.id, log),
+    delete: (logId: string) => deleteLog(activeProject!.id, logId),
+  };
+
+  React.useEffect(() => {
+    // Programmatically lock the orientation to portrait mode for a consistent experience.
+    const lockOrientation = async () => {
+      try {
+        // FIX: Cast screen.orientation to `any` to access the 'lock' method,
+        // which might not be present in all TypeScript lib definitions. The runtime
+        // check for the function's existence handles browser compatibility.
+        if (screen.orientation && typeof (screen.orientation as any).lock === 'function') {
+          await (screen.orientation as any).lock('portrait-primary');
+        }
+      } catch (error) {
+        // This can happen if the user has a device-level orientation lock.
+        // It's not a critical error, so we just log it.
+        console.warn("Could not lock screen orientation:", error);
+      }
+    };
+    lockOrientation();
+  }, []);
+
+  React.useEffect(() => {
+    // Store the correct URL when the user visits the app in the browser.
+    // This URL will be used by the script in index.html to correct the path
+    // if the PWA is launched to the wrong address.
+    if (!window.matchMedia('(display-mode: standalone)').matches) {
+      try {
+        localStorage.setItem('correctAppUrl', window.location.href);
+      } catch (e) {
+        console.error('Failed to save correct app URL to localStorage:', e);
+      }
+    }
+  }, []);
+  
+  const renderContent = () => {
+    if (isLoading) {
+      return (
+        <div className="flex flex-col items-center justify-center h-64">
+          <div className="w-12 h-12 border-4 border-t-brand-action border-brand-accent rounded-full animate-spin mb-4"></div>
+          <p className="text-lg text-brand-light">Loading data...</p>
+        </div>
+      );
+    }
+
+    if (activeProject) {
+      return (
+        <ProjectPage 
+          project={activeProject} 
+          onBack={() => selectProject(null)}
+          logActions={logActions}
+          onUpdateProjectName={(newName) => updateProjectName(activeProject.id, newName)}
+        />
+      );
+    }
+    
+    return (
+      <HomePage 
+        projects={projects} 
+        onSelectProject={selectProject}
+        onCreateProject={createProject}
+        onDeleteProject={deleteProject}
+        onImportProject={importProject}
+        onUpdateProjectName={updateProjectName}
+      />
+    );
+  };
+
+  return (
+    <div className="min-h-[100svh] bg-brand-primary font-sans">
+       <header 
+         className="bg-brand-secondary p-4 sticky top-0 z-10 border-b border-brand-accent"
+         style={{ paddingTop: 'calc(1rem + env(safe-area-inset-top))' }}
+       >
+        <div className="container mx-auto flex justify-between items-center">
+          <div className="flex items-center gap-3">
+            <SnapLogIcon className="w-8 h-8" />
+            <h1 className="text-2xl font-bold text-brand-text tracking-wide">
+              SnapLog
+            </h1>
+          </div>
+        </div>
+      </header>
+      
+      <main className="container mx-auto p-4 md:p-6 pb-20">
+        {renderContent()}
+      </main>
+
+      <PwaInstallBanner />
+      <OrientationLock />
+    </div>
+  );
+};
+
+// === FROM index.tsx (The final part that runs) ===
+const rootElement = document.getElementById('root');
+if (!rootElement) {
+  throw new Error("Could not find root element to mount to");
+}
+
+const root = ReactDOM.createRoot(rootElement);
+root.render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+
+    </script>
   <script type="module" src="/index.tsx"></script>
 </body>
 </html>
