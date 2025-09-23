@@ -102,8 +102,8 @@
       }
     </script>
     <script type="text/babel">
-// Polyfill for process
-var process = { env: {} };
+// Polyfill for process - no longer needed as we use window.GEMINI_API_KEY
+// var process = { env: {} };
 
 // Import React and ReactDOM which are defined in the importmap
 import React from 'react';
@@ -626,7 +626,7 @@ const exportProjectToExcel = async (project: Project): Promise<void> => {
                 const { buffer, extension, width, height } = imageData;
                 const imageId = workbook.addImage({
                     buffer: buffer,
-                    extension: extension as 'jpeg' | 'png' | 'gif',
+                    extension: extension,
                 });
 
                 // Calculate the required row height to maintain aspect ratio.
@@ -3572,11 +3572,9 @@ const App: React.FC = () => {
     // Programmatically lock the orientation to portrait mode for a consistent experience.
     const lockOrientation = async () => {
       try {
-        // FIX: Cast screen.orientation to `any` to access the 'lock' method,
-        // which might not be present in all TypeScript lib definitions. The runtime
-        // check for the function's existence handles browser compatibility.
-        if (screen.orientation && typeof (screen.orientation as any).lock === 'function') {
-          await (screen.orientation as any).lock('portrait-primary');
+        // Runtime check for the function's existence handles browser compatibility.
+        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+          await screen.orientation.lock('portrait-primary');
         }
       } catch (error) {
         // This can happen if the user has a device-level orientation lock.

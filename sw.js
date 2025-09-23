@@ -1,10 +1,11 @@
-const CACHE_NAME = 'snaplog-cache-v16'; // Incremented version
+const CACHE_NAME = 'snaplog-cache-v17'; // Incremented version
 
 // Only cache local, same-origin files. External scripts will be fetched from the network.
 const APP_SHELL_URLS = [
   './',
   './index.html',
   './manifest.json',
+  './index.css'
 ];
 
 self.addEventListener('install', event => {
