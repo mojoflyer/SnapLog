@@ -1,5 +1,5 @@
 {
-  "name": "snaplog-v1.1+test",
+  "name": "snaplog-v1.121",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -9,10 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "react": "^19.1.1",
-    "@google/genai": "^1.19.0",
+    "@google/genai": "^1.21.0",
     "react-dom": "^19.1.1",
-    "os": "^0.1.2"
+    "react": "^19.1.1"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

@@ -1,5 +1,5 @@
 {
-  "name": "SnapLog-V1.1+test",
+  "name": "SnapLog-V1.121",
   "description": "An application to capture, annotate, and log visual issues for inspections, quality control, and site management. Users can take or upload photos, draw on them, add descriptions, and use AI to enhance images for easy searching and reporting.",
   "requestFramePermissions": []
 }
